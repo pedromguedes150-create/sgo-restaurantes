@@ -1,0 +1,151 @@
+{
+  "updatedAt": "2026-12-22T21:09:27.199Z",
+  "missions": [
+    {
+      "id": "session:6649d855-f261-469b-9df6-6c9962a1c690:none",
+      "source": "session",
+      "name": "none",
+      "objective": "Session mission",
+      "createdAt": "2026-12-18T13:38:41.070Z",
+      "updatedAt": "2026-12-22T21:09:27.199Z",
+      "status": "done",
+      "workerCount": 6,
+      "taskCounts": {
+        "total": 6,
+        "pending": 0,
+        "blocked": 0,
+        "inProgress": 0,
+        "completed": 6,
+        "failed": 0
+      },
+      "agents": [
+        {
+          "name": "security-reviewer:a78525a",
+          "role": "security-reviewer",
+          "ownership": "a78525aedfd9a26ec",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-22T21:09:27.199Z"
+        },
+        {
+          "name": "designer:ad4a3b3",
+          "role": "designer",
+          "ownership": "ad4a3b31a80411ac7",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-18T13:42:29.812Z"
+        },
+        {
+          "name": "general-purpose:aaaeada",
+          "role": "general-purpose",
+          "ownership": "aaaeada1b5dffd704",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-21T20:11:36.992Z"
+        },
+        {
+          "name": "general-purpose:a331796",
+          "role": "general-purpose",
+          "ownership": "a331796edccdb46cb",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-21T20:12:42.808Z"
+        },
+        {
+          "name": "general-purpose:a97f9bb",
+          "role": "general-purpose",
+          "ownership": "a97f9bb0eb154378f",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-21T20:12:19.817Z"
+        },
+        {
+          "name": "code-reviewer:a3f3aaa",
+          "role": "code-reviewer",
+          "ownership": "a3f3aaa8103408208",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-12-22T20:47:18.252Z"
+        }
+      ],
+      "timeline": [
+        {
+          "id": "session-stop:a092972f18c4b2d4f:2026-12-22T20:21:27.371Z",
+          "at": "2026-12-22T20:21:27.371Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:a092972f18c4b2d4f"
+        },
+        {
+          "id": "session-stop:add49010c1c49a7e6:2026-12-22T20:23:42.837Z",
+          "at": "2026-12-22T20:23:42.837Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:add49010c1c49a7e6"
+        },
+        {
+          "id": "session-start:a3f3aaa8103408208:2026-12-22T20:43:19.128Z",
+          "at": "2026-12-22T20:43:19.128Z",
+          "kind": "update",
+          "agent": "code-reviewer:a3f3aaa",
+          "detail": "started code-reviewer:a3f3aaa",
+          "sourceKey": "session-start:a3f3aaa8103408208"
+        },
+        {
+          "id": "session-stop:a0020d99749b0950e:2026-12-22T20:46:10.974Z",
+          "at": "2026-12-22T20:46:10.974Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:a0020d99749b0950e"
+        },
+        {
+          "id": "session-stop:a3f3aaa8103408208:2026-12-22T20:47:18.252Z",
+          "at": "2026-12-22T20:47:18.252Z",
+          "kind": "completion",
+          "agent": "code-reviewer:a3f3aaa",
+          "detail": "completed",
+          "sourceKey": "session-stop:a3f3aaa8103408208"
+        },
+        {
+          "id": "session-stop:af130895692772732:2026-12-22T20:57:40.504Z",
+          "at": "2026-12-22T20:57:40.504Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:af130895692772732"
+        },
+        {
+          "id": "session-stop:ae6734aa31cca24e7:2026-12-22T21:01:40.080Z",
+          "at": "2026-12-22T21:01:40.080Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:ae6734aa31cca24e7"
+        },
+        {
+          "id": "session-stop:a9ea598b81456ddd4:2026-12-22T21:09:27.199Z",
+          "at": "2026-12-22T21:09:27.199Z",
+          "kind": "completion",
+          "agent": "security-reviewer:a78525a",
+          "detail": "completed",
+          "sourceKey": "session-stop:a9ea598b81456ddd4"
+        }
+      ]
+    }
+  ]
+}

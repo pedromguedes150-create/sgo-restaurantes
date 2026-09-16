@@ -1,0 +1,229 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1797969849865,
+  "projectRoot": "C:\\Users\\User\\Documents\\sgo-restaurantes",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "next",
+        "version": "14.2.35",
+        "category": "fullstack"
+      },
+      {
+        "name": "react",
+        "version": "18.3.1",
+        "category": "frontend"
+      },
+      {
+        "name": "react-dom",
+        "version": "18.3.1",
+        "category": "frontend"
+      },
+      {
+        "name": "vitest",
+        "version": "2.1.4",
+        "category": "testing"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "npm run build",
+    "testCommand": "npm test",
+    "lintCommand": "npm run lint",
+    "devCommand": "npm run dev",
+    "scripts": {
+      "dev": "next dev -p 3100",
+      "build": "next build",
+      "start": "next start -p 3100",
+      "lint": "next lint",
+      "lint:ds": "stylelint \"src/**/*.css\" && node scripts/check-ds-tokens.cjs && node scripts/check-palette-keys.cjs && node scripts/check-dialog-focus.cjs && node scripts/check-dead-ternary.cjs && node scripts/check-type-scale.cjs && node scripts/check-jsx-props.cjs && node scripts/check-client-imports.cjs",
+      "typecheck": "tsc --noEmit",
+      "test": "vitest run",
+      "test:watch": "vitest",
+      "db:generate": "prisma generate",
+      "db:migrate": "prisma migrate dev",
+      "db:deploy": "prisma migrate deploy",
+      "db:push": "prisma db push",
+      "db:seed": "tsx prisma/seed.ts",
+      "db:studio": "prisma studio"
+    }
+  },
+  "conventions": {
+    "namingStyle": "camelCase",
+    "importStyle": "ES modules",
+    "testPattern": "*.test.ts",
+    "fileOrganization": "type-based"
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "docs",
+      "public",
+      "scripts",
+      "src",
+      "tests"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "backups": {
+      "path": "backups",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1797969849687,
+      "keyFiles": []
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 20,
+      "lastAccessed": 1797969849689,
+      "keyFiles": [
+        "analise-plataforma-2026-07-08.md",
+        "antifraude-e-automacoes.md",
+        "backlog-ondas.md",
+        "cutover-22-07.md",
+        "deploy-auto-merge.md"
+      ]
+    },
+    "prisma": {
+      "path": "prisma",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1797969849692,
+      "keyFiles": [
+        "schema.prisma",
+        "seed.ts"
+      ]
+    },
+    "public": {
+      "path": "public",
+      "purpose": "Public files",
+      "fileCount": 9,
+      "lastAccessed": 1797969849713,
+      "keyFiles": [
+        "apple-touch-icon.png",
+        "badge-96.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 28,
+      "lastAccessed": 1797969849720,
+      "keyFiles": [
+        "audit-contrast.js",
+        "audit-vanish.js",
+        "backup-db.ps1",
+        "backup-db.sh",
+        "check-client-imports.cjs"
+      ]
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 2,
+      "lastAccessed": 1797969849723,
+      "keyFiles": [
+        "instrumentation.ts",
+        "middleware.ts"
+      ]
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 112,
+      "lastAccessed": 1797969849725,
+      "keyFiles": [
+        "abas-rotas.integration.test.ts",
+        "api-guarda-cobertura.test.ts",
+        "api-guarda-fora-da-matriz.integration.test.ts",
+        "api-guarda.integration.test.ts",
+        "audit-labels.test.ts"
+      ]
+    },
+    "uploads": {
+      "path": "uploads",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1797969849725,
+      "keyFiles": []
+    },
+    "prisma\\migrations": {
+      "path": "prisma\\migrations",
+      "purpose": "Database migrations",
+      "fileCount": 1,
+      "lastAccessed": 1797969849728,
+      "keyFiles": [
+        "migration_lock.toml"
+      ]
+    },
+    "src\\app": {
+      "path": "src\\app",
+      "purpose": "Application code",
+      "fileCount": 2,
+      "lastAccessed": 1797969849731,
+      "keyFiles": [
+        "layout.tsx",
+        "page.tsx"
+      ]
+    },
+    "src\\components": {
+      "path": "src\\components",
+      "purpose": "UI components",
+      "fileCount": 0,
+      "lastAccessed": 1797969849735,
+      "keyFiles": []
+    },
+    "src\\lib": {
+      "path": "src\\lib",
+      "purpose": "Library code",
+      "fileCount": 46,
+      "lastAccessed": 1797969849737,
+      "keyFiles": [
+        "admin-client.ts",
+        "admin-ops.ts",
+        "admin.ts"
+      ]
+    },
+    "src\\types": {
+      "path": "src\\types",
+      "purpose": "Type definitions",
+      "fileCount": 1,
+      "lastAccessed": 1797969849738,
+      "keyFiles": [
+        "pdf-parse.d.ts"
+      ]
+    }
+  },
+  "hotPaths": [],
+  "userDirectives": []
+}
