@@ -9,6 +9,20 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.231.0 — 2026-11-30 (Pagamentos: aprovar, reprovar e pagar mais de 200 de uma vez)
+
+**Relato do Daniel (print):** 774 pendências em "Para Aprovar", 500 marcadas, e o botão respondia "Máximo de 200 por vez".
+
+- **A tela reparte o lote sozinha.** O servidor continua aceitando 200 por chamada (proteção), mas agora a tela envia de 200 em 200, uma parte por vez, e mostra o andamento ("Aprovando… 400 de 774"). Vale para **Aprovar selecionadas**, **Reprovar selecionadas** e **Marcar como pagas**.
+- **A lista passou de 500 para 1.000 linhas**, então as 774 aparecem de uma vez e "Selecionar as carregadas" marca todas.
+- Se a conexão cair no meio, a tela diz quantas já foram gravadas e a lista é recarregada só com as que restaram.
+
+**Aprovar já marca como pago** (decisão do Daniel, 30/11: "uma vez que aprovei já foi pago"): ao aprovar — um a um ou em lote — o lançamento vai direto para **Pago**, com quem aprovou registrado também como quem pagou, e **não passa mais pela aba Pagar**. O solicitante recebe "aprovada e paga". O que já estava aprovado antes continua na aba Pagar até ser baixado.
+
+⚠️ Quem pode aprovar não mudou (mesma conferência, tudo na Auditoria). ⚠️ A data "Pago em" passa a ser a da aprovação. ⚠️ Hora extra aprovada depois de a competência do Pagamento Extra estar fechada já nasce paga e deixa de aparecer no aviso de "aprovada após o fechamento". ⚠️ Num lote grande o Financeiro recebe um aviso por parte de 200 (não um só). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.230.0 — 2026-11-30 (Escala semanal de folgas gerenciais no formato do modelo da diretoria)
 
 **Retorno do Daniel (print + PDF "Escala_Gerencial_Semanal"):** "não gostei desse relatório, quero algo igual ao PDF anexado".

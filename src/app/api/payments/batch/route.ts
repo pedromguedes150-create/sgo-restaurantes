@@ -35,6 +35,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ...result });
   }
 
-  const result = await approveManyRequests(user, ids as string[], requestContext(req));
+  const result = await approveManyRequests(user, ids as string[], requestContext(req), { jaPago: true });
   return NextResponse.json({ ok: true, ...result });
 }

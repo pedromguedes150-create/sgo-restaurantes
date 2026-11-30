@@ -9,6 +9,7 @@ import { calcularHoraExtra, horarioValido } from '@/lib/overtime/calculo';
 import { overtimeRateAllowed } from '@/lib/overtime/rates';
 import type { SessionUser } from '@/lib/auth/session';
 import type { Role } from '@prisma/client';
+import { MAX_BATCH } from '@/lib/payments/lote';
 
 type Ctx = { ip?: string | null; userAgent?: string | null };
 export type PayActionResult = { ok: true } | { ok: false; reason: 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID' | 'STATE'; detail?: string };
@@ -51,6 +52,7 @@ export async function approveManyRequests(
   user: SessionUser,
   ids: string[],
   ctx: Ctx = {},
+  opts: { jaPago?: boolean } = {},
 ): Promise<{ approved: number; failed: { id: string; reason: string }[] }> {
   const unique = [...new Set(ids)].slice(0, MAX_BATCH);
   const failed: { id: string; reason: string }[] = [];
@@ -59,13 +61,18 @@ export async function approveManyRequests(
 
   for (const id of unique) {
     const before = await prisma.paymentRequest.findUnique({ where: { id }, select: { amount: true } });
-    const r = await approveRequest(user, id, ctx, { skipFinanceNotice: true });
+    const r = await approveRequest(user, id, ctx, { skipFinanceNotice: true, jaPago: opts.jaPago });
     if (r.ok) { approved += 1; total += Number(before?.amount ?? 0); }
     else failed.push({ id, reason: r.reason });
   }
 
   if (approved > 0) {
-    await notifyRole('FINANCE', {
+    await notifyRole('FINANCE', opts.jaPago ? {
+      title: `${approved} pagamento(s) aprovado(s) e já pago(s)`,
+      body: `Total de R$ ${total.toFixed(2)} aprovado e marcado como pago por ${user.name}.`,
+      link: '/modulos/pagamentos',
+      module: 'PAYMENTS',
+    } : {
       title: `${approved} pagamento(s) aprovado(s) — processar`,
       body: `Total de R$ ${total.toFixed(2)} aprovado por ${user.name}.`,
       link: '/modulos/pagamentos',
@@ -75,8 +82,8 @@ export async function approveManyRequests(
   return { approved, failed };
 }
 
-/** Teto por chamada: evita uma requisição gigante segurando o servidor. */
-export const MAX_BATCH = 200;
+/** Teto por chamada: evita uma requisição gigante segurando o servidor. A tela reparte (`lote.ts`). */
+export { MAX_BATCH };
 
 /**
  * Reprova VÁRIAS de uma vez (04/09), com UM motivo para todas — o caso é a
@@ -101,7 +108,14 @@ export async function rejectManyRequests(
   return { rejected, failed };
 }
 
-export async function approveRequest(user: SessionUser, id: string, ctx: Ctx = {}, opts: { skipFinanceNotice?: boolean } = {}): Promise<PayActionResult> {
+/**
+ * `jaPago` (v1.231.0, decisão do Daniel em 30/11/2026: "uma vez que aprovei já
+ * foi pago"): a aprovação já grava PAGO, com quem aprovou como quem pagou, e a
+ * solicitação não passa pela aba Pagar. As ROTAS ligam a opção; quem chama a
+ * lib sem ela (competência do Pagamento Extra, testes) tem a aprovação simples.
+ * A checagem de quem aprova é a mesma — a opção não abre porta nenhuma.
+ */
+export async function approveRequest(user: SessionUser, id: string, ctx: Ctx = {}, opts: { skipFinanceNotice?: boolean; jaPago?: boolean } = {}): Promise<PayActionResult> {
   const req = await prisma.paymentRequest.findUnique({ where: { id }, select: { unitId: true, status: true, approverRole: true, type: true, amount: true, requestedById: true } });
   if (!req) return { ok: false, reason: 'NOT_FOUND' };
   if (!canAccessUnit(user, req.unitId)) return { ok: false, reason: 'FORBIDDEN' };
@@ -113,9 +127,32 @@ export async function approveRequest(user: SessionUser, id: string, ctx: Ctx = {
 
   const res = await prisma.paymentRequest.updateMany({
     where: { id, status: 'PENDING' },
-    data: { status: 'APPROVED', approvedById: user.id, approvedAt: new Date() },
+    data: opts.jaPago
+      ? { status: 'PAID', approvedById: user.id, approvedAt: new Date(), paidById: user.id, paidAt: new Date() }
+      : { status: 'APPROVED', approvedById: user.id, approvedAt: new Date() },
   });
   if (res.count === 0) return { ok: false, reason: 'STATE' };
+  if (opts.jaPago) {
+    await audit({ userId: user.id, unitId: req.unitId, action: 'PAYMENT_APPROVE', module: 'PAYMENTS', entity: 'payment_request', entityId: id, metadata: { type: req.type, jaPago: true }, ...ctx });
+    await audit({ userId: user.id, unitId: req.unitId, action: 'PAYMENT_PAID', module: 'PAYMENTS', entity: 'payment_request', entityId: id, metadata: { via: 'APROVACAO' }, ...ctx });
+    if (!opts.skipFinanceNotice) {
+      await notifyRole('FINANCE', {
+        title: 'Pagamento aprovado e já pago',
+        body: `Solicitação de R$ ${Number(req.amount).toFixed(2)} aprovada e marcada como paga por ${user.name}.`,
+        link: '/modulos/pagamentos',
+        module: 'PAYMENTS',
+      });
+    }
+    if (req.requestedById) {
+      await notifyUsers([req.requestedById], {
+        title: 'Sua solicitação foi aprovada e paga',
+        body: `Pagamento de R$ ${Number(req.amount).toFixed(2)} aprovado por ${user.name}.`,
+        link: '/modulos/pagamentos',
+        module: 'PAYMENTS',
+      });
+    }
+    return { ok: true };
+  }
 
   await audit({ userId: user.id, unitId: req.unitId, action: 'PAYMENT_APPROVE', module: 'PAYMENTS', entity: 'payment_request', entityId: id, metadata: { type: req.type, notify: ['FINANCE'] }, ...ctx });
   // Aprovado → Financeiro processa; solicitante fica sabendo.
