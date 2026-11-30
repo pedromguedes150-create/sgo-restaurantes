@@ -125,3 +125,36 @@ describe('relatório executivo (v1.229.0)', () => {
     expect(JSON.stringify(l)).not.toContain('próprio gerente');
   });
 });
+
+describe('a folha no formato da diretoria (v1.230.0)', () => {
+  it('a loja sai pelo nome curto; sem parênteses fica como está', async () => {
+    const { nomeDaLoja } = await import('@/lib/manager-schedule-semana');
+    expect(nomeDaLoja('COMERCIAL LINS & GUEDES LTDA (JARDIM TERESÓPOLIS)')).toBe('Jardim Teresópolis');
+    expect(nomeDaLoja('COMERCIAL LINS & GUEDES LTDA (SANTO ANTÔNIO DO AMPARO)')).toBe('Santo Antônio do Amparo');
+    expect(nomeDaLoja('COMERCIAL LINS & GUEDES LTDA ( MOREIRA)')).toBe('Moreira');
+    expect(nomeDaLoja('COMERCIAL LINS E GUEDES LTDA ME')).toBe('COMERCIAL LINS E GUEDES LTDA ME');
+  });
+
+  it('o período por extenso atravessa mês e ano', async () => {
+    const { periodoPorExtenso } = await import('@/lib/manager-schedule-semana');
+    expect(periodoPorExtenso('2026-11-30', '2026-12-06')).toBe('30 de novembro a 06 de dezembro de 2026');
+    expect(periodoPorExtenso('2026-11-23', '2026-11-29')).toBe('23 a 29 de novembro de 2026');
+    expect(periodoPorExtenso('2026-12-28', '2027-01-03')).toBe('28 de dezembro de 2026 a 03 de janeiro de 2027');
+  });
+
+  it('status: folga lançada, só férias, ou pendente', async () => {
+    const { statusDaSemana } = await import('@/lib/manager-schedule-semana');
+    expect(statusDaSemana({ folgas: 1, ferias: 0 })).toBe('LANCADA');
+    expect(statusDaSemana({ folgas: 1, ferias: 3 })).toBe('LANCADA');
+    expect(statusDaSemana({ folgas: 0, ferias: 7 })).toBe('FERIAS');
+    expect(statusDaSemana({ folgas: 0, ferias: 0 })).toBe('PENDENTE');
+  });
+
+  it('a página é a tabela unidade · gerente · sete dias · status, deitada, sem "lançado por"', () => {
+    const fonte = require('node:fs').readFileSync('src/app/(app)/modulos/escala-gerentes/hoje/semana/page.tsx', 'utf8');
+    expect(fonte).toContain('A4 landscape');
+    expect(fonte).toContain('data-testid="escala-semanal"');
+    expect(fonte).toContain('semApoio: true');
+    expect(fonte).not.toContain('lancadoPor');
+  });
+});

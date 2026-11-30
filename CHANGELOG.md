@@ -9,6 +9,23 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.230.0 — 2026-11-30 (Escala semanal de folgas gerenciais no formato do modelo da diretoria)
+
+**Retorno do Daniel (print + PDF "Escala_Gerencial_Semanal"):** "não gostei desse relatório, quero algo igual ao PDF anexado".
+
+A folha do relatório semanal foi refeita no formato do modelo:
+- **Faixa bordô** com "GRUPO BEIJA-FLOR / SGO", o título "Escala semanal de folgas gerenciais" e o período por extenso ("30 de novembro a 06 de dezembro de 2026").
+- **Cinco números**: gerentes na rede, com folga lançada, sem folga/férias, em férias e unidades descobertas.
+- **Uma tabela só**: UNIDADE · GERENTE · SEG a DOM · STATUS. O dia de folga aparece como **FOLGA** em verde (férias como FÉRIAS), o resto como "—"; o status é **LANÇADA** ou **PEND.** (sem lançamento na semana).
+- Legenda acima da tabela e, no fim, o aviso de **ATENÇÃO** com a loja que fica sem cobertura e os dias.
+- A folha sai **deitada (A4 paisagem)**.
+
+Saíram o bloco "Resumo" em frases e a tabela em texto da versão anterior. Continuam fora o Centro de Distribuição e a unidade Produtos, e a semana segue de segunda a domingo.
+
+⚠️ Só apresentação: nenhum cálculo mudou. ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.229.0 — 2026-11-26 (Relatório semanal de folgas refeito: executivo, só as lojas)
 
 **Retorno do Daniel (print):** o relatório semanal "está muito genérico e não faz sentido mandar aquilo para a diretoria — deve ser fácil de entender porém bem executivo, não calendário, e não é necessário mostrar lançado por quem"; Centro de Distribuição e Produtos não entram; e o relatório da segunda cobre de segunda a domingo.
