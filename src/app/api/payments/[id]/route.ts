@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (negado) return negado;
 
   let result;
-  if (action === 'approve') result = await approveRequest(user, params.id, ctx);
+  if (action === 'approve') result = await approveRequest(user, params.id, ctx, { jaPago: true });
   else if (action === 'approverEdit') result = await approverEditRequest(user, params.id, {
     amount: body.amount !== undefined ? Number(body.amount) : undefined,
     description: typeof body.description === 'string' ? body.description : undefined,

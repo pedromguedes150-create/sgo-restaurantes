@@ -271,7 +271,7 @@ export function PaymentsClient({
   async function approveSelected() {
     if (sel.size === 0) return;
     const ids = [...sel];
-    if (!confirm(`Aprovar ${ids.length} pagamento(s), somando ${formatBRL(selTotal)}?`)) return;
+    if (!confirm(`Aprovar ${ids.length} pagamento(s), somando ${formatBRL(selTotal)}?\n\nAo aprovar, eles já ficam como PAGOS e não passam pela aba Pagar.`)) return;
     setBusy(true);
     setBatchMsg(null);
     try {
@@ -281,7 +281,7 @@ export function PaymentsClient({
       setBatchMsg(
         r.falhas
           ? { tone: 'warning', title: `${r.feitos} aprovada(s), ${r.falhas} não passaram`, description: 'As que falharam podem já ter sido aprovadas por outra pessoa ou estar fora do seu perfil de aprovação.' }
-          : { tone: 'success', title: `${r.feitos} pagamento(s) aprovado(s)`, description: 'O Financeiro foi avisado com o total aprovado.' },
+          : { tone: 'success', title: `${r.feitos} pagamento(s) aprovado(s) e marcado(s) como pago(s)`, description: 'Não passam pela aba Pagar. O Financeiro foi avisado com o total.' },
       );
       router.refresh();
     } finally {

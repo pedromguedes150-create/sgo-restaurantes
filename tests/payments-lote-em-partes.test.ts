@@ -58,3 +58,14 @@ describe('lote de pagamentos em partes (v1.231.0)', () => {
     }
   });
 });
+
+describe('aprovar já marca como pago (v1.231.0)', () => {
+  it('as duas rotas de aprovação ligam a opção; a lib sem ela aprova como antes', () => {
+    expect(readFileSync('src/app/api/payments/[id]/route.ts', 'utf8')).toContain('approveRequest(user, params.id, ctx, { jaPago: true })');
+    expect(readFileSync('src/app/api/payments/batch/route.ts', 'utf8')).toContain('{ jaPago: true }');
+    const lib = readFileSync('src/lib/payments/approve.ts', 'utf8');
+    expect(lib).toContain("? { status: 'PAID', approvedById: user.id, approvedAt: new Date(), paidById: user.id, paidAt: new Date() }");
+    expect(lib).toContain(": { status: 'APPROVED', approvedById: user.id, approvedAt: new Date() }");
+    expect(lib).toContain("metadata: { via: 'APROVACAO' }");
+  });
+});

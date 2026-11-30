@@ -17,7 +17,9 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 - **A lista passou de 500 para 1.000 linhas**, então as 774 aparecem de uma vez e "Selecionar as carregadas" marca todas.
 - Se a conexão cair no meio, a tela diz quantas já foram gravadas e a lista é recarregada só com as que restaram.
 
-⚠️ Nenhuma regra mudou: cada pagamento passa pela mesma conferência da ação individual e fica na Auditoria. ⚠️ Num lote grande o Financeiro recebe um aviso por parte de 200 (não um só). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+**Aprovar já marca como pago** (decisão do Daniel, 30/11: "uma vez que aprovei já foi pago"): ao aprovar — um a um ou em lote — o lançamento vai direto para **Pago**, com quem aprovou registrado também como quem pagou, e **não passa mais pela aba Pagar**. O solicitante recebe "aprovada e paga". O que já estava aprovado antes continua na aba Pagar até ser baixado.
+
+⚠️ Quem pode aprovar não mudou (mesma conferência, tudo na Auditoria). ⚠️ A data "Pago em" passa a ser a da aprovação. ⚠️ Hora extra aprovada depois de a competência do Pagamento Extra estar fechada já nasce paga e deixa de aparecer no aviso de "aprovada após o fechamento". ⚠️ Num lote grande o Financeiro recebe um aviso por parte de 200 (não um só). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
 
 ---
 
