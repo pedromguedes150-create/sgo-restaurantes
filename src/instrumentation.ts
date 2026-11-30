@@ -133,6 +133,9 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { agendarVagas } = await import('@/lib/vagas/agendador');
     agendarVagas();
+    /* v1.233.0 — Pedidos de serviço: fila de envio a cada minuto e consulta aos destinos a cada 5 min (mesmo cuidado com o Edge). */
+    const { agendarServicos } = await import('@/lib/servicos/agendador');
+    agendarServicos();
   }
   setInterval(() => { void situacoesRh(); }, 60 * 60 * 1000);
 

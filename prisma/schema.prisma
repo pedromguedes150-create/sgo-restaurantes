@@ -111,6 +111,7 @@ model Unit {
   freelancerRates           FreelancerHourlyRate[]
   freelancerAltRates        FreelancerAltRate[]
   vagas                     VagaSolicitacao[]
+  servicoPedidos            ServicoPedido[]
   overtimeRates             OvertimeHourlyRate[]
   terminations              Termination[]
   rhDemands                 RhDemand[]
@@ -5789,4 +5790,127 @@ model VagaEvento {
   @@unique([vagaId, rhEventoId])
   @@index([vagaId, createdAt])
   @@map("vaga_eventos")
+}
+
+// ───────────────────── Pedidos de serviço (v1.233.0) ─────────────────────
+// O SGO é a porta de entrada e a vitrine: quem trata o pedido é o sistema da
+// área (SGE = manutenção, SGTI = TI, GMA = meio ambiente), todos com o MESMO
+// contrato. Aqui moram o pedido, a fila de envio e o retrato do andamento.
+
+/// Um destino por tipo de pedido (MANUTENCAO · TI · MEIO_AMBIENTE).
+model ServicoDestino {
+  tipo               String    @id
+  ativo              Boolean   @default(false)
+  urlBase            String?
+  /// A chave do destino, cifrada (AES-256-GCM). Nunca sai do servidor.
+  chaveCifrada       String?
+  chaveEm            DateTime?
+  fotoObrigatoria    Boolean   @default(false)
+  prazoAvaliacaoDias Int       @default(7)
+  notaMinima         Int       @default(3)
+  /// O maior `atualizadoEm` já recebido do destino (ISO): o próximo `?desde=`.
+  consultadoAte      String?
+  /// Cópia do `GET /opcoes` do destino (tipos de serviço e unidades), quando ele tem.
+  opcoes             Json?
+  opcoesEm           DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  @@map("servico_destinos")
+}
+
+/// De-para: como a unidade do SGO se chama no sistema de destino.
+model ServicoDestinoUnidade {
+  tipo          String
+  unitId        String
+  nomeNoDestino String
+
+  @@id([tipo, unitId])
+  @@map("servico_destino_unidades")
+}
+
+model ServicoPedido {
+  id     String @id @default(cuid())
+  /// Número sequencial: vira o código "PS-0012" e o `idExterno` "rest-12".
+  number Int    @unique @default(autoincrement())
+  /// MANUTENCAO · TI · MEIO_AMBIENTE
+  tipo   String
+  unitId String
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  setor       String?
+  /// Meio ambiente: o tipo de serviço da lista do GMA.
+  tipoServico String?
+  onde        String?
+  descricao   String
+  /// critica · alta · normal · baixa
+  prioridade  String   @default("normal")
+  fotos       String[] @default([])
+
+  solicitanteId   String?
+  solicitanteNome String
+  /// Dado pessoal: só vai ao sistema de destino.
+  telefone        String?
+
+  /// ENVIANDO · AGUARDANDO_DESTINO · ERRO_NO_ENVIO · CANCELADO_NO_SGO, ou uma das sete do destino.
+  situacao            String    @default("ENVIANDO")
+  numeroDestino       String?
+  os                  String?
+  tecnico             String?
+  iniciadoEm          DateTime?
+  executadoEm         DateTime?
+  servicoExecutado    String?
+  nota                Int?
+  comentario          String?
+  motivoCancelamento  String?
+  destinoAtualizadoEm String?
+  /// Sobe a cada reabertura (avaliação com nota baixa).
+  ciclo               Int       @default(1)
+
+  /// Fila de envio do pedido: NA_FILA · ENVIADO · ERRO · FALHA
+  envioSituacao   String    @default("NA_FILA")
+  envioTentativas Int       @default(0)
+  envioHttp       Int?
+  envioMotivo     String?
+  envioProximaEm  DateTime?
+  envioDesde      DateTime  @default(now())
+  enviadoEm       DateTime?
+
+  /// A avaliação de quem pediu e a fila dela (mesmos estados do envio).
+  avaliacaoNota       Int?
+  avaliacaoComentario String?
+  avaliacaoPorId      String?
+  avaliacaoPorNome    String?
+  avaliacaoEm         DateTime?
+  avaliacaoSituacao   String?
+  avaliacaoTentativas Int       @default(0)
+  avaliacaoMotivo     String?
+  avaliacaoProximaEm  DateTime?
+
+  canceladoPorNome String?
+  canceladoEm      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  eventos ServicoPedidoEvento[]
+
+  @@index([unitId, createdAt])
+  @@index([solicitanteId, createdAt])
+  @@index([envioSituacao, envioProximaEm])
+  @@map("servico_pedidos")
+}
+
+/// A linha do tempo e o log das tentativas (sem a chave, nunca).
+model ServicoPedidoEvento {
+  id        String        @id @default(cuid())
+  pedidoId  String
+  pedido    ServicoPedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  /// CRIADO · ENVIADO · ERRO_ENVIO · FALHA_ENVIO · SITUACAO · AVALIADO · REABERTO · CANCELADO · TENTAR
+  tipo      String
+  descricao String
+  dados     Json?
+  createdAt DateTime      @default(now())
+
+  @@index([pedidoId, createdAt])
+  @@map("servico_pedido_eventos")
 }

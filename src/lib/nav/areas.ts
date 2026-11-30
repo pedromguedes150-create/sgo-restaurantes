@@ -59,7 +59,7 @@ export const AREAS: AreaDoMenu[] = [
     icone: 'grid',
     colunas: [
       { titulo: 'Rotinas da unidade', keys: ['OIL', 'PIZZAS', 'GAS'] },
-      { titulo: 'Controles', keys: ['WASTE', 'OCCURRENCES', 'MAINTENANCE', 'COMMANDS', 'CASH', 'EXPENSES', 'CANCELLATIONS'] },
+      { titulo: 'Controles', keys: ['WASTE', 'OCCURRENCES', 'SERVICE_REQUESTS', 'MAINTENANCE', 'COMMANDS', 'CASH', 'EXPENSES', 'CANCELLATIONS'] },
       { titulo: 'Suprimentos', keys: ['ORDERS', 'ORDERS_INBOX', 'STOCK', 'NOTES', 'UTENSILS', 'INVENTORY', 'PRODUCTS', 'PRODUCT_SEPARATION'] },
       { titulo: 'Conferências', keys: ['COMMANDS_SESSIONS', 'COMMANDS_PANEL', 'COMMANDS_OPEN', 'CANCELLATIONS_ITEMS', 'CASH_OFFICE'] },
     ],
@@ -104,7 +104,7 @@ export const AREAS: AreaDoMenu[] = [
     titulo: 'Administrativo',
     icone: 'settings',
     colunas: [
-      { titulo: 'Estrutura', keys: ['CONFIG', 'CONFIG_UNITS', 'CONFIG_USERS', 'CONFIG_PROFILES', 'CONFIG_INTEGRATIONS', 'CONFIG_RH_DIAG', 'CONFIG_RH_SAIDA'] },
+      { titulo: 'Estrutura', keys: ['CONFIG', 'CONFIG_UNITS', 'CONFIG_USERS', 'CONFIG_PROFILES', 'CONFIG_INTEGRATIONS', 'CONFIG_RH_DIAG', 'CONFIG_RH_SAIDA', 'CONFIG_SERVICE_REQUESTS'] },
       { titulo: 'Operação', keys: ['CONFIG_CHECKLISTS', 'CONFIG_MODELS', 'CONFIG_SUP_CHECKLISTS', 'CONFIG_COMMANDS', 'CASH_CONFIG', 'CONFIG_WASTE', 'CONFIG_OCCURRENCES'] },
       { titulo: 'Cadastros', keys: ['CONFIG_SUPPLIERS', 'CONFIG_PRODUCTS', 'CONFIG_CD_SECTORS', 'CONFIG_PRODUCT_STANDARDS', 'CONFIG_PIZZAS', 'CONFIG_TICKET_MEDIA', 'CONFIG_UTENSILS'] },
       { titulo: 'Pessoas e escala', keys: ['CONFIG_SCHEDULES', 'CONFIG_EVALUATION', 'CONFIG_CERTIFICATES', 'CONFIG_COMMISSION', 'CONFIG_PAYMENTS', 'CONFIG_FREELANCER_RATES', 'CONFIG_OVERTIME_RATES'] },
