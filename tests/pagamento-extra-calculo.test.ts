@@ -102,3 +102,38 @@ describe('Soma por colaborador — uma linha por pessoa no arquivo', () => {
     expect(r[0].valor).toBe(0.3);
   });
 });
+
+describe('Competência de 23 a 22 (v1.232.0)', () => {
+  it('até 22/11/2026 vale a regra antiga; de 23/11 em diante o corte é o dia 23', async () => {
+    const { competenciaDaHoraExtra: c } = await import('@/lib/people/pagamento-extra-calculo');
+    expect(c('2026-10-31')).toBe('2026-11');
+    expect(c('2026-11-01')).toBe('2026-12');
+    expect(c('2026-11-22')).toBe('2026-12');
+    expect(c('2026-11-23')).toBe('2026-12');
+    expect(c('2026-11-30')).toBe('2026-12');
+    expect(c('2026-12-22')).toBe('2026-12');
+    expect(c('2026-12-23')).toBe('2027-01');
+    expect(c('2027-01-22')).toBe('2027-01');
+    expect(c('2027-01-23')).toBe('2027-02');
+  });
+
+  it('o período de cada competência: mês cheio antes, a emenda em dezembro, 23 a 22 depois', async () => {
+    const { periodoDaCompetencia: p, rotuloDoPeriodo } = await import('@/lib/people/pagamento-extra-calculo');
+    expect(p('2026-10')).toEqual({ de: '2026-09-01', ate: '2026-09-30' });
+    expect(p('2026-11')).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
+    expect(p('2026-12')).toEqual({ de: '2026-11-01', ate: '2026-12-22' });
+    expect(p('2027-01')).toEqual({ de: '2026-12-23', ate: '2027-01-22' });
+    expect(p('2027-03')).toEqual({ de: '2027-02-23', ate: '2027-03-22' });
+    expect(p('lixo')).toBeNull();
+    expect(rotuloDoPeriodo('2027-01')).toBe('23/12/2026 a 22/01/2027');
+  });
+
+  it('todo dia tem UMA competência e cai dentro do período dela', async () => {
+    const { competenciaDaHoraExtra: c, periodoDaCompetencia: p } = await import('@/lib/people/pagamento-extra-calculo');
+    for (let t = Date.UTC(2026, 8, 1); t <= Date.UTC(2027, 2, 31); t += 86400000) {
+      const dia = new Date(t).toISOString().slice(0, 10);
+      const per = p(c(dia)!)!;
+      expect(dia >= per.de && dia <= per.ate, dia).toBe(true);
+    }
+  });
+});

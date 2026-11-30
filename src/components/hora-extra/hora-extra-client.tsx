@@ -94,7 +94,7 @@ export function HoraExtraClient(p: HoraExtraClientProps) {
           as três casariam a mesma rota e ficariam todas acesas. */}
       <LargeTitle
         title="Hora extra"
-        subtitle="Painel por motivo e período, lista para conferência e o fechamento da competência (paga no mês seguinte ao trabalho)."
+        subtitle="Painel por motivo e período, lista para conferência e o fechamento da competência (período de 23 a 22)."
         tabs={[
           { label: 'Dashboard', icon: <BarChart3 className="h-3.5 w-3.5" />, href: linkDaAba('dashboard'), active: p.filtro.aba === 'dashboard', testId: 'aba-dashboard' },
           { label: 'Solicitações', icon: <ListChecks className="h-3.5 w-3.5" />, href: linkDaAba('solicitacoes'), active: p.filtro.aba === 'solicitacoes', badge: p.resumo.pendentes.qtd || undefined, testId: 'aba-solicitacoes' },

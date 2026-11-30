@@ -157,7 +157,7 @@ export default async function PagamentosPage({ searchParams }: { searchParams: {
             acoes={<RelatoriosMenu itens={[
               ...(podeVerConsolidacao ? [{ href: '/modulos/pagamentos/relatorio-freelancers', titulo: 'Recorrência de Freelancers', descricao: 'Quem repete na mesma semana, por unidade — e o fechamento semanal com PIX.' }] : []),
               ...(podeVerConsolidacaoPagamentos ? [{ href: '/modulos/pagamentos/consolidacao', titulo: 'Pagamentos de Freelancers', descricao: 'Conferência do período para o PIX: por lançamento, por unidade e por colaborador.' }] : []),
-              ...(podeVerHoraExtra ? [{ href: '/modulos/hora-extra', titulo: 'Hora extra', descricao: 'Painel por motivo e período, lista de solicitações e o fechamento da competência (mês seguinte ao trabalho).' }] : []),
+              ...(podeVerHoraExtra ? [{ href: '/modulos/hora-extra', titulo: 'Hora extra', descricao: 'Painel por motivo e período, lista de solicitações e o fechamento da competência (período de 23 a 22).' }] : []),
               /* Reembolsos (v1.169.0): lista do período, totais por colaborador e Excel com o descritivo. */
               ...(podeVerReembolsos ? [{ href: '/modulos/pagamentos/reembolsos', titulo: 'Reembolsos', descricao: 'Passagens e despesas pagas pelo funcionário, diferenças de pagamento — lista, totais por colaborador e planilha Excel.' }] : []),
             ]} />}

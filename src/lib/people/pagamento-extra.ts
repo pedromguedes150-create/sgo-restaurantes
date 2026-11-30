@@ -5,7 +5,7 @@ import { notifyUsers } from '@/lib/notifications';
 import { dataDe, noPeriodo } from '@/lib/payments/consolidado';
 import type { SessionUser } from '@/lib/auth/session';
 import {
-  limitesDoMes, mesTrabalhadoDa, rotuloDaCompetencia, somarPorColaborador,
+  mesTrabalhadoDa, periodoDaCompetencia, rotuloDaCompetencia, rotuloDoPeriodo, somarPorColaborador,
   type HoraExtraDoQuadro,
 } from '@/lib/people/pagamento-extra-calculo';
 import type { GrupoDeUnidade, LinhaDaUnidade, QuadroDaCompetencia, ResultadoPayout } from '@/lib/people/payouts-competencia';
@@ -14,8 +14,9 @@ import type { GrupoDeUnidade, LinhaDaUnidade, QuadroDaCompetencia, ResultadoPayo
  * PAGAMENTO EXTRA — as horas extras aprovadas, por competência.
  *
  * NADA é copiado para outra tabela. O quadro é DERIVADO de `payment_requests`
- * (tipo OVERTIME, aprovada ou paga) na hora de ler, com a competência sendo o
- * MÊS SEGUINTE ao dia trabalhado (`pagamento-extra-calculo.ts`). Copiar a HE
+ * (tipo OVERTIME, aprovada ou paga) na hora de ler, com a competência dada por
+ * `competenciaDaHoraExtra` (mês seguinte até 22/11/2026; período de 23 a 22
+ * depois — `pagamento-extra-calculo.ts`). Copiar a HE
  * no momento da aprovação exigiria um gatilho para cada caminho que a altera
  * (correção do aprovador, exclusão pelo Admin, correção de data) — e é
  * esquecendo um deles que nascem as duas versões do mesmo número. Derivado, a
@@ -36,9 +37,9 @@ export const podeFecharPagamentoExtra = (role: string) => PODE_FECHAR_EXTRA.has(
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
 
-/** As HE do mês trabalhado, no escopo de quem pergunta. */
-async function horasExtrasDoMes(user: SessionUser, mesTrabalhado: string, status: ('PENDING' | 'APPROVED' | 'PAID')[]) {
-  const limites = limitesDoMes(mesTrabalhado)!;
+/** As HE do período que a competência paga (mês cheio até nov/2026; de 23 a 22 depois), no escopo de quem pergunta. */
+async function horasExtrasDoMes(user: SessionUser, competencia: string, status: ('PENDING' | 'APPROVED' | 'PAID')[]) {
+  const limites = periodoDaCompetencia(competencia)!;
   return prisma.paymentRequest.findMany({
     where: {
       type: 'OVERTIME',
@@ -93,7 +94,7 @@ export async function getQuadroPagamentoExtra(user: SessionUser, competencia: st
   }
 
   const [hes, unidades, entregas, fechamento] = await Promise.all([
-    horasExtrasDoMes(user, mesTrabalhado, ['PENDING', 'APPROVED', 'PAID']),
+    horasExtrasDoMes(user, competencia, ['PENDING', 'APPROVED', 'PAID']),
     prisma.unit.findMany({ where: { active: true, ...unitScopeWhere(user, 'id') }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     prisma.payoutDelivery.findMany({ where: { yearMonth: competencia, type: 'EXTRA', ...unitScopeWhere(user, 'unitId') } }),
     prisma.payoutClosure.findUnique({ where: { yearMonth_type: { yearMonth: competencia, type: 'EXTRA' } } }),
@@ -154,7 +155,8 @@ export async function getQuadroPagamentoExtra(user: SessionUser, competencia: st
     unidadesSemLancamento: unidades.filter((u) => !porUnidade.has(u.id)),
     extra: {
       mesTrabalhado,
-      rotuloMesTrabalhado: rotuloDaCompetencia(mesTrabalhado),
+      /* Até nov/2026 é o mês cheio ("outubro de 2026"); depois, o período escrito. */
+      rotuloMesTrabalhado: competencia < '2026-12' ? rotuloDaCompetencia(mesTrabalhado) : rotuloDoPeriodo(competencia),
       colaboradores: grupos.reduce((s, g) => s + g.lancamentos.length, 0),
       pendentes: { qtd: pendentes.length, valor: centavos(pendentes.reduce((s, h) => s + Number(h.amount), 0)) },
       aposFechamento: {
@@ -184,7 +186,7 @@ export async function fecharPagamentoExtra(user: SessionUser, competencia: strin
   const mesTrabalhado = mesTrabalhadoDa(competencia);
   if (!mesTrabalhado) return { ok: false, reason: 'INVALID' };
 
-  const aprovadas = await horasExtrasDoMes(user, mesTrabalhado, ['APPROVED']);
+  const aprovadas = await horasExtrasDoMes(user, competencia, ['APPROVED']);
   const agora = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.payoutClosure.upsert({

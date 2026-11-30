@@ -213,7 +213,7 @@ function Aba({ tipo, quadro, competencia, meses, colaboradores, podeLancar, pode
            faz na frente do quadro: "isto é de que mês?". */
         <p className="rounded-lg bg-brand-tint px-3 py-2 sgo-type-13 text-ink-900">
           <Clock className="mr-1 inline h-4 w-4 text-brand" />
-          Horas extras <b>aprovadas em Pagamentos</b> com dia trabalhado em <b>{quadro.extra.rotuloMesTrabalhado}</b> — a competência paga o mês anterior ao trabalho.
+          Horas extras <b>aprovadas em Pagamentos</b> com dia trabalhado em <b>{quadro.extra.rotuloMesTrabalhado}</b>. Desde 23/11/2026 a competência fecha no dia 22: paga o que foi trabalhado de 23 do mês anterior até 22 do próprio mês.
           {' '}Correções são feitas na própria hora extra, em Pagamentos; aqui se confere, registra a entrega e finaliza.
         </p>
       )}
