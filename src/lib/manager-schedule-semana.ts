@@ -254,3 +254,35 @@ export function leiturasDaSemana(r: ResumoDaSemana, dias: string[], foraPorDia: 
   if (r.semHorario > 0) out.push(`${plural(r.semHorario, 'gerente está', 'gerentes estão')} sem horário cadastrado e não ${r.semHorario === 1 ? 'conta' : 'contam'} como cobertura.`);
   return out;
 }
+
+/* ───────────── A folha no formato da diretoria (v1.230.0) ───────────── */
+
+/** "COMERCIAL LINS & GUEDES LTDA (JARDIM TERESÓPOLIS)" → "Jardim Teresópolis": a diretoria lê o nome da loja. */
+export function nomeDaLoja(nome: string): string {
+  const m = /\(([^)]+)\)\s*$/.exec(nome);
+  if (!m) return nome;
+  const miudas = new Set(['de', 'do', 'da', 'dos', 'das', 'e']);
+  return m[1].trim().toLowerCase().split(/\s+/)
+    .map((p, i) => (i > 0 && miudas.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(' ');
+}
+
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** "30 de novembro a 06 de dezembro de 2026" · "23 a 29 de novembro de 2026". */
+export function periodoPorExtenso(de: string, ate: string): string {
+  const [a1, m1, d1] = de.split('-');
+  const [a2, m2, d2] = ate.split('-');
+  const fim = `${d2} de ${MES[Number(m2) - 1]} de ${a2}`;
+  if (a1 !== a2) return `${d1} de ${MES[Number(m1) - 1]} de ${a1} a ${fim}`;
+  if (m1 !== m2) return `${d1} de ${MES[Number(m1) - 1]} a ${fim}`;
+  return `${d1} a ${fim}`;
+}
+
+export type StatusDaSemana = 'LANCADA' | 'FERIAS' | 'PENDENTE';
+
+/** A coluna STATUS: folga lançada na semana · só férias · nada lançado (pendente). */
+export function statusDaSemana(l: Pick<LinhaDaSemana, 'folgas' | 'ferias'>): StatusDaSemana {
+  if (l.folgas > 0) return 'LANCADA';
+  return l.ferias > 0 ? 'FERIAS' : 'PENDENTE';
+}

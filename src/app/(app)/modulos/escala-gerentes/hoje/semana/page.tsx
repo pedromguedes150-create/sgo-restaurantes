@@ -3,58 +3,59 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth/session';
 import { getSemanaDaRede } from '@/lib/manager-schedule-rede';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
-import { ddmmaaaa } from '@/lib/controle-gerentes';
-import { lerSemana, quadroExecutivo, semanaAnterior, semanaSeguinte } from '@/lib/manager-schedule-semana';
+import { DIA_ABREV, ddmm, ddmmaaaa } from '@/lib/controle-gerentes';
+import { lerSemana, nomeDaLoja, periodoPorExtenso, semanaAnterior, semanaSeguinte, statusDaSemana, textoDosDias, type StatusDaSemana } from '@/lib/manager-schedule-semana';
 import { LargeTitle } from '@/components/layout/page-chrome';
 import { PrintButton } from '@/components/ui/print-button';
 import { AutoPrint } from '@/components/shared/auto-print';
 
 export const dynamic = 'force-dynamic';
 
-/** "COMERCIAL LINS & GUEDES LTDA (JARDIM TERESÓPOLIS)" → "Jardim Teresópolis": a diretoria lê o nome da loja. */
-function nomeDaLoja(nome: string): string {
-  const m = /\(([^)]+)\)\s*$/.exec(nome);
-  if (!m) return nome;
-  const miudas = new Set(['de', 'do', 'da', 'dos', 'das', 'e']);
-  return m[1].trim().toLowerCase().split(/\s+/)
-    .map((p, i) => (i > 0 && miudas.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
-    .join(' ');
-}
+/* A folha é deitada (A4 paisagem): unidade, gerente, sete dias e status numa linha só. */
+const CSS_IMPRESSAO = '@page { size: A4 landscape; margin: 8mm; }';
 
-function Numero({ rotulo, valor, apoio, alerta, testId }: { rotulo: string; valor: number; apoio: string; alerta?: boolean; testId?: string }) {
+const wd = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+
+const COR_DO_STATUS: Record<StatusDaSemana, string> = {
+  LANCADA: 'text-success',
+  FERIAS: 'text-info',
+  PENDENTE: 'text-brand',
+};
+const ROTULO_DO_STATUS: Record<StatusDaSemana, string> = { LANCADA: 'LANÇADA', FERIAS: 'FÉRIAS', PENDENTE: 'PEND.' };
+
+function Numero({ valor, rotulo, testId }: { valor: number; rotulo: string; testId?: string }) {
   return (
-    <div className="rounded-card border border-line p-3" data-testid={testId}>
-      <p className="sgo-type-11 font-semibold uppercase text-ink-500">{rotulo}</p>
-      <p className={`sgo-type-24 font-bold tabular-nums ${alerta ? 'text-danger' : 'text-ink-900'}`}>{valor}</p>
-      <p className="text-xs text-ink-500">{apoio}</p>
+    <div className="bg-sunken px-4 py-3" data-testid={testId}>
+      <p className="sgo-type-24 font-bold tabular-nums text-brand">{valor}</p>
+      <p className="text-sm text-ink-900">{rotulo}</p>
     </div>
   );
 }
 
 /**
- * RELATÓRIO SEMANAL DE FOLGAS DOS GERENTES (v1.228.0) — PDF pela impressão.
+ * ESCALA SEMANAL DE FOLGAS GERENCIAIS (v1.230.0) — PDF pela impressão.
  *
- * O documento que a diretoria manda toda segunda-feira: a semana de segunda a
- * domingo, com o resumo, o que pede atenção, a grade de cada unidade e a lista
- * das folgas. Mora sob "Hoje na rede" e abre para quem abre aquela tela; os
- * dados respeitam o escopo de unidade do usuário. Não grava nada.
+ * O documento que a diretoria manda toda segunda-feira, no formato do modelo
+ * do Daniel: faixa bordô, cinco números, e UMA tabela unidade · gerente · os
+ * sete dias (segunda a domingo) · status. Só as lojas (sem Centro de
+ * Distribuição e Produtos). Mora sob "Hoje na rede"; não grava nada.
  */
 export default async function RelatorioSemanalPage({ searchParams }: { searchParams: { semana?: string; imprimir?: string } }) {
   const user = (await getSessionUser())!;
   const hoje = hojeNaOperacao();
   const segunda = lerSemana(searchParams.semana, hoje);
   const s = await getSemanaDaRede(user, segunda, { semApoio: true });
-  const quadro = quadroExecutivo(s);
   const { resumo: r } = s;
   const base = '/modulos/escala-gerentes/hoje/semana';
 
   return (
     <div className="space-y-4">
+      <style>{CSS_IMPRESSAO}</style>
       <div className="print:hidden">
         <Link href="/modulos/escala-gerentes/hoje" className="inline-flex items-center gap-1 text-sm font-semibold text-brand"><ArrowLeft className="h-4 w-4" /> Hoje na rede</Link>
         <LargeTitle
-          title="Relatório semanal de folgas"
-          subtitle="De segunda a domingo, loja por loja: quem folga, quem está de férias e onde falta gerente. Sem o Centro de Distribuição e a unidade Produtos."
+          title="Escala semanal de folgas gerenciais"
+          subtitle="De segunda a domingo: cada gerente, o dia da folga e quem ainda não lançou. Sem o Centro de Distribuição e a unidade Produtos."
           actions={<PrintButton label="Salvar PDF" />}
         />
         <div className="sgo-filtros -mx-4 mt-3 flex flex-wrap items-center gap-2">
@@ -65,74 +66,95 @@ export default async function RelatorioSemanalPage({ searchParams }: { searchPar
         </div>
       </div>
 
-      <div className="sgo-print mx-auto max-w-5xl space-y-6 bg-surface p-4 text-ink-900 print:p-0" data-testid="relatorio-semanal">
+      <div
+        className="sgo-print mx-auto max-w-6xl bg-surface text-ink-900"
+        style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+        data-testid="relatorio-semanal"
+      >
         {searchParams.imprimir === '1' && <AutoPrint />}
 
-        <header className="border-b-4 border-brand pb-3">
-          <p className="sgo-type-11 font-semibold text-brand">GRUPO BEIJA-FLOR · ESCALA DE GERENTES</p>
-          <h1 className="text-2xl font-bold text-ink-900">Folgas dos gerentes — semana de {ddmmaaaa(s.de)} a {ddmmaaaa(s.ate)}</h1>
-          <p className="text-sm text-ink-700">Segunda a domingo · {r.unidades} loja(s) · {r.gerentes} gerente(s) · emitido em {ddmmaaaa(hoje)}</p>
+        {/* ── Faixa do título ── */}
+        <header className="bg-brand px-6 py-4 text-on-brand">
+          <p className="sgo-type-13 font-bold">GRUPO BEIJA-FLOR / SGO</p>
+          <h1 className="sgo-type-24 font-bold">Escala semanal de folgas gerenciais</h1>
+          <p className="text-sm">{periodoPorExtenso(s.de, s.ate)}</p>
         </header>
 
-        {/* ── Números da semana ── */}
-        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:grid-cols-4">
-          <Numero rotulo="Com folga" valor={r.comFolga} apoio={`de ${r.gerentes} gerentes · ${r.diasDeFolga} dia(s)`} testId="num-com-folga" />
-          <Numero rotulo="Sem folga lançada" valor={r.semFolga} apoio="nem folga nem férias na semana" alerta={r.semFolga > 0} testId="num-sem-folga" />
-          <Numero rotulo="De férias" valor={r.emFerias} apoio="em algum dia da semana" />
-          <Numero rotulo="Lojas descobertas" valor={r.unidadesComDiaDescoberto} apoio={`${r.diasDescobertos} dia(s) sem gerente na semana`} alerta={r.unidadesComDiaDescoberto > 0} testId="num-descobertas" />
-        </section>
+        <div className="space-y-3 px-6 py-4 print:px-0">
+          {/* ── Os cinco números ── */}
+          <section className="grid grid-cols-2 gap-2 sm:grid-cols-5 print:grid-cols-5" data-testid="numeros-da-semana">
+            <Numero valor={r.gerentes} rotulo="Gerentes na rede" testId="num-gerentes" />
+            <Numero valor={r.comFolga} rotulo="Com folga lançada" testId="num-com-folga" />
+            <Numero valor={r.semFolga} rotulo="Sem folga/férias" testId="num-sem-folga" />
+            <Numero valor={r.emFerias} rotulo="Em férias" />
+            <Numero valor={r.unidadesComDiaDescoberto} rotulo={r.unidadesComDiaDescoberto === 1 ? 'Unidade descoberta' : 'Unidades descobertas'} testId="num-descobertas" />
+          </section>
 
-        {/* ── Leitura ── */}
-        <section data-testid="leitura-da-semana">
-          <h2 className="sgo-type-17 mb-1 font-bold text-brand">Resumo</h2>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-ink-900">
-            {s.leituras.map((l, i) => <li key={i}>{l}</li>)}
-          </ul>
-        </section>
+          {/* ── Legenda ── */}
+          <p className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink-900">
+            <span><b className="text-success">FOLGA</b> = folga registrada</span>
+            <span><b className="text-info">FÉRIAS</b> = férias no dia</span>
+            <span>— = sem folga registrada no dia (não confirma trabalho)</span>
+            <span className="font-bold text-brand">PEND. = sem lançamento na semana</span>
+          </p>
 
-        {/* ── O quadro: uma linha por loja ── */}
-        <section>
-          <h2 className="sgo-type-17 mb-1 font-bold text-brand">Folgas da semana, loja por loja</h2>
-          <table className="w-full border-collapse text-sm" data-testid="quadro-executivo">
-            <thead>
-              <tr className="border-b-2 border-brand">
-                <th className="py-1 pr-2 text-left font-semibold text-ink-700">Loja</th>
-                <th className="py-1 pr-2 text-left font-semibold text-ink-700">Folga na semana</th>
-                <th className="py-1 pr-2 text-left font-semibold text-ink-700">Férias</th>
-                <th className="py-1 pr-2 text-left font-semibold text-ink-700">Sem folga lançada</th>
-                <th className="py-1 text-left font-semibold text-ink-700">Cobertura</th>
-              </tr>
-            </thead>
-            <tbody>
-              {quadro.map((u) => (
-                <tr key={u.unitId} className="break-inside-avoid border-b border-line align-top" data-testid={`loja-${u.unitId}`}>
-                  <td className="py-2 pr-2">
-                    <b className="text-ink-900">{nomeDaLoja(u.unitName)}</b>
-                    <span className="block text-xs text-ink-500">{u.gerentes} gerente(s)</span>
-                  </td>
-                  <td className="py-2 pr-2">
-                    {u.folgas.length === 0 ? <span className="text-ink-500">—</span> : u.folgas.map((f) => (
-                      <span key={f.name} className="block"><b className="font-semibold text-ink-900">{f.name}</b> <span className="text-ink-700">· {f.quando}</span></span>
-                    ))}
-                  </td>
-                  <td className="py-2 pr-2">
-                    {u.ferias.length === 0 ? <span className="text-ink-500">—</span> : u.ferias.map((f) => (
-                      <span key={f.name} className="block"><b className="font-semibold text-ink-900">{f.name}</b> <span className="text-ink-700">· {f.quando}</span></span>
-                    ))}
-                  </td>
-                  <td className={`py-2 pr-2 ${u.semFolga.length > 0 ? 'text-danger' : 'text-ink-500'}`}>{u.semFolga.length > 0 ? u.semFolga.join(', ') : '—'}</td>
-                  <td className={`py-2 font-semibold ${u.semGerente ? 'text-danger' : 'text-success'}`}>
-                    {u.gerentes === 0 ? <span className="font-normal text-ink-500">sem gerente cadastrado</span> : u.semGerente ? `Sem gerente: ${u.semGerente}` : 'Coberta a semana toda'}
-                  </td>
+          {/* ── A tabela ── */}
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full border-collapse text-xs" data-testid="escala-semanal">
+              <thead>
+                <tr className="bg-ink-900 text-surface">
+                  <th className="px-2 py-2 text-left font-bold">UNIDADE</th>
+                  <th className="px-2 py-2 text-left font-bold">GERENTE</th>
+                  {s.dias.map((iso) => (
+                    <th key={iso} className="whitespace-nowrap px-1 py-2 text-center sgo-type-11 font-bold">{DIA_ABREV[wd(iso)].toUpperCase()} {ddmm(iso)}</th>
+                  ))}
+                  <th className="px-2 py-2 text-center font-bold">STATUS</th>
                 </tr>
+              </thead>
+              {s.unidades.map((u) => (
+                <tbody key={u.unitId} className="border-b border-line-strong" data-testid={`loja-${u.unitId}`}>
+                  {u.linhas.length === 0 ? (
+                    <tr>
+                      <td className="bg-brand-tint-2 px-2 py-1 align-top font-bold text-brand">{nomeDaLoja(u.unitName)}</td>
+                      <td className="px-2 py-1 text-ink-500" colSpan={9}>Nenhum gerente vinculado.</td>
+                    </tr>
+                  ) : u.linhas.map((l, i) => {
+                    const st = statusDaSemana(l);
+                    return (
+                      <tr key={l.userId} className={`break-inside-avoid ${i % 2 === 0 ? 'bg-sunken' : ''}`}>
+                        {i === 0 && <td rowSpan={u.linhas.length} className="bg-brand-tint-2 px-2 py-1 align-top font-bold text-brand">{nomeDaLoja(u.unitName)}</td>}
+                        <td className="whitespace-nowrap px-2 py-1 text-ink-900">{l.name}</td>
+                        {l.dias.map((sit, d) => (
+                          <td key={d} className="px-1 py-1 text-center">
+                            {sit === 'FOLGA' ? <span className="block bg-success-bg px-1 font-bold text-success">FOLGA</span>
+                              : sit === 'FERIAS' ? <span className="block bg-info-bg px-1 font-bold text-info">FÉRIAS</span>
+                              : <span className="text-ink-500">—</span>}
+                          </td>
+                        ))}
+                        <td className={`whitespace-nowrap px-2 py-1 text-center font-bold ${COR_DO_STATUS[st]}`} data-status={st}>{ROTULO_DO_STATUS[st]}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               ))}
-            </tbody>
-          </table>
-        </section>
+            </table>
+          </div>
 
-        <p className="pt-2 text-center text-[10px] text-ink-500">
-          Gerado pelo SGO Beija Flor em {ddmmaaaa(hoje)} · semana de segunda a domingo · só as lojas (sem Centro de Distribuição e Produtos) · gerente sem horário cadastrado não conta como cobertura
-        </p>
+          {/* ── Atenção ── */}
+          <section className="space-y-1 text-xs" data-testid="atencao-da-semana">
+            {s.descobertos.map((d) => (
+              <p key={d.unitName} className="font-bold text-brand">
+                ATENÇÃO: {nomeDaLoja(d.unitName)} aparece sem cobertura gerencial em {textoDosDias(d.dias)}.
+              </p>
+            ))}
+            {r.semHorario > 0 && (
+              <p className="text-ink-900">{r.semHorario} gerente(s) sem horário cadastrado na rede. Conferir a cobertura após os lançamentos.</p>
+            )}
+            <p className="text-ink-500">
+              {r.unidades} unidade(s) · {r.gerentes} gerente(s) · emitido em {ddmmaaaa(hoje)} pelo SGO Beija Flor · não inclui o Centro de Distribuição nem a unidade Produtos
+            </p>
+          </section>
+        </div>
       </div>
     </div>
   );
