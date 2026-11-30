@@ -3,8 +3,9 @@
  *
  * A operação, nas palavras do Pedro: "o funcionário faz hora extra durante o
  * mês; pegamos o relatório das horas do mês e pagamos no mês seguinte". Daí a
- * regra única deste arquivo: **competência = mês SEGUINTE ao dia trabalhado**.
- * Trabalhou em 15/09 → competência 2026-10. A regra mora aqui, e só aqui, para
+ * regra de origem: **competência = mês SEGUINTE ao dia trabalhado** (15/09 →
+ * 2026-10). Desde 23/11/2026 o período é de 23 a 22 (ver
+ * `competenciaDaHoraExtra`). A regra mora aqui, e só aqui, para
  * a tela de Pagamentos (que avisa em qual competência a HE vai cair), o quadro
  * e o teste lerem a mesma coisa.
  *
@@ -24,10 +25,47 @@ export function somarMeses(competencia: string, n: number): string {
   return `${ano}-${String(mes).padStart(2, '0')}`;
 }
 
-/** Em qual competência a hora extra do dia `diaISO` é paga: o mês seguinte. */
+/**
+ * PERÍODO DE 23 A 22 (v1.232.0 — decisão do Daniel, 30/11/2026): a competência
+ * da hora extra fecha no dia 22. Trabalhou de 23/11 a 22/12 → competência
+ * DEZEMBRO. Vale para o dia trabalhado a partir de `INICIO_DO_PERIODO_23_A_22`;
+ * antes disso segue a regra antiga (mês cheio, competência do mês seguinte), e
+ * os fechamentos já feitos não mudam.
+ *
+ * A emenda cai sozinha: 01 a 22/11 já ia para dezembro pela regra antiga, e
+ * 23/11 a 22/12 vai para dezembro pela nova — dezembro/2026 cobre de 01/11 a
+ * 22/12, sem dia sem dono nem dia em duas competências.
+ */
+export const INICIO_DO_PERIODO_23_A_22 = '2026-11-23';
+export const DIA_DE_CORTE = 23;
+/** A competência da emenda (a primeira que fecha no dia 22). */
+const COMPETENCIA_DA_EMENDA = '2026-12';
+
+/** Em qual competência entra a hora extra do dia `diaISO`. */
 export function competenciaDaHoraExtra(diaISO: string): string | null {
   if (!DIA.test(diaISO)) return null;
-  return somarMeses(diaISO.slice(0, 7), 1);
+  const dia = diaISO.slice(0, 10);
+  const mes = dia.slice(0, 7);
+  if (dia < INICIO_DO_PERIODO_23_A_22) return somarMeses(mes, 1);
+  return Number(dia.slice(8, 10)) >= DIA_DE_CORTE ? somarMeses(mes, 1) : mes;
+}
+
+/** Os dias trabalhados que a competência 'AAAA-MM' paga — o inverso da função acima. */
+export function periodoDaCompetencia(competencia: string): { de: string; ate: string } | null {
+  if (!MES.test(competencia)) return null;
+  const anterior = somarMeses(competencia, -1);
+  if (competencia < COMPETENCIA_DA_EMENDA) return limitesDoMes(anterior);
+  const ate = `${competencia}-${DIA_DE_CORTE - 1}`;
+  if (competencia === COMPETENCIA_DA_EMENDA) return { de: `${anterior}-01`, ate };
+  return { de: `${anterior}-${DIA_DE_CORTE}`, ate };
+}
+
+/** "01/11/2026 a 22/12/2026" — o período escrito, para a tela dizer o que a competência paga. */
+export function rotuloDoPeriodo(competencia: string): string {
+  const p = periodoDaCompetencia(competencia);
+  if (!p) return competencia;
+  const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  return `${br(p.de)} a ${br(p.ate)}`;
 }
 
 /** O inverso: a competência 'AAAA-MM' paga as horas extras de qual mês? */

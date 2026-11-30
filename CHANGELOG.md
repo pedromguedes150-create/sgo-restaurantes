@@ -9,6 +9,19 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.232.0 — 2026-11-30 (Hora extra: a competência vai de 23 a 22)
+
+**Decisão do Daniel (30/11):** "a competência da hora extra funciona de 23 até 22 do próximo mês: do dia 23/11 até 22/12".
+
+- A hora extra trabalhada de **23/11 a 22/12 entra na competência de dezembro**; de 23/12 a 22/01, na de janeiro; e assim por diante.
+- Vale para o dia trabalhado **a partir de 23/11/2026**. O que foi trabalhado até 22/11 segue a regra antiga (mês cheio, competência do mês seguinte) e os fechamentos já feitos não mudam.
+- Na emenda, **dezembro/2026 cobre de 01/11 a 22/12**: 01 a 22/11 já ia para dezembro pela regra antiga, e 23/11 a 22/12 vai pela nova.
+- O Fechamento mostra o período que a competência paga ("01/11/2026 a 22/12/2026"), e o formulário e o detalhe da hora extra dizem em qual competência ela cai.
+
+⚠️ Hora extra de 23 a 30/11 que antes aparecia como "janeiro" passa a ser de dezembro. ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.231.0 — 2026-11-30 (Pagamentos: aprovar, reprovar e pagar mais de 200 de uma vez)
 
 **Relato do Daniel (print):** 774 pendências em "Para Aprovar", 500 marcadas, e o botão respondia "Máximo de 200 por vez".

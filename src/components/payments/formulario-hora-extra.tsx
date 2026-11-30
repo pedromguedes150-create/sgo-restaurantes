@@ -111,7 +111,7 @@ export function FormularioHoraExtra({
       <DatePicker label="Data" required value={workDate || null} onValueChange={(v) => setWorkDate(v ?? '')} />
       {workDate && competenciaDaHoraExtra(workDate) && (
         <p className="sgo-type-11 text-ink-500">
-          Depois de aprovada, entra no Fechamento da competência <b>{rotuloDaCompetencia(competenciaDaHoraExtra(workDate)!)}</b> — paga no mês seguinte ao trabalho.
+          Depois de aprovada, entra no Fechamento da competência <b>{rotuloDaCompetencia(competenciaDaHoraExtra(workDate)!)}</b> — o período da hora extra vai de 23 a 22.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
