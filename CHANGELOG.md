@@ -9,6 +9,18 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.231.0 — 2026-11-30 (Pagamentos: aprovar, reprovar e pagar mais de 200 de uma vez)
+
+**Relato do Daniel (print):** 774 pendências em "Para Aprovar", 500 marcadas, e o botão respondia "Máximo de 200 por vez".
+
+- **A tela reparte o lote sozinha.** O servidor continua aceitando 200 por chamada (proteção), mas agora a tela envia de 200 em 200, uma parte por vez, e mostra o andamento ("Aprovando… 400 de 774"). Vale para **Aprovar selecionadas**, **Reprovar selecionadas** e **Marcar como pagas**.
+- **A lista passou de 500 para 1.000 linhas**, então as 774 aparecem de uma vez e "Selecionar as carregadas" marca todas.
+- Se a conexão cair no meio, a tela diz quantas já foram gravadas e a lista é recarregada só com as que restaram.
+
+⚠️ Nenhuma regra mudou: cada pagamento passa pela mesma conferência da ação individual e fica na Auditoria. ⚠️ Num lote grande o Financeiro recebe um aviso por parte de 200 (não um só). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.230.0 — 2026-11-30 (Escala semanal de folgas gerenciais no formato do modelo da diretoria)
 
 **Retorno do Daniel (print + PDF "Escala_Gerencial_Semanal"):** "não gostei desse relatório, quero algo igual ao PDF anexado".

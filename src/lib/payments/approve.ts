@@ -9,6 +9,7 @@ import { calcularHoraExtra, horarioValido } from '@/lib/overtime/calculo';
 import { overtimeRateAllowed } from '@/lib/overtime/rates';
 import type { SessionUser } from '@/lib/auth/session';
 import type { Role } from '@prisma/client';
+import { MAX_BATCH } from '@/lib/payments/lote';
 
 type Ctx = { ip?: string | null; userAgent?: string | null };
 export type PayActionResult = { ok: true } | { ok: false; reason: 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID' | 'STATE'; detail?: string };
@@ -75,8 +76,8 @@ export async function approveManyRequests(
   return { approved, failed };
 }
 
-/** Teto por chamada: evita uma requisição gigante segurando o servidor. */
-export const MAX_BATCH = 200;
+/** Teto por chamada: evita uma requisição gigante segurando o servidor. A tela reparte (`lote.ts`). */
+export { MAX_BATCH };
 
 /**
  * Reprova VÁRIAS de uma vez (04/09), com UM motivo para todas — o caso é a

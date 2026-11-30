@@ -28,6 +28,7 @@ import { shortUnitName } from '@/lib/unit-name';
 import { calcularHoraExtra, textoHoras } from '@/lib/overtime/calculo';
 import { competenciaDaHoraExtra, rotuloDaCompetencia } from '@/lib/people/pagamento-extra-calculo';
 import { FormularioHoraExtra, type MotivoOpt } from '@/components/payments/formulario-hora-extra';
+import { enviarEmPartes } from '@/lib/payments/lote';
 
 export interface PayDetail {
   workDate: string | null; shift: string | null; workStartTime: string | null; workEndTime: string | null;
@@ -228,6 +229,24 @@ export function PaymentsClient({
     [tab, toApprove, toPay, sel],
   );
 
+  /**
+   * O servidor aceita 200 por chamada; a tela reparte e mostra o andamento
+   * (v1.231.0). `campo` é o nome do contador na resposta daquela rota.
+   */
+  function emLote(ids: string[], url: string, corpo: Record<string, unknown>, campo: string, verbo: string) {
+    return enviarEmPartes(
+      ids,
+      async (parte) => {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, ids: parte }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) return { ok: false, erro: d.error };
+        return { ok: true, feitos: Number(d[campo] ?? 0), falhas: Array.isArray(d.failed) ? d.failed.length : 0 };
+      },
+      (enviados, total) => { if (total > 200) setBatchMsg({ tone: 'warning', title: `${verbo}… ${enviados} de ${total}`, description: 'Não feche esta tela até terminar.' }); },
+    );
+  }
+  const parouNoMeio = (feitos: number, oQue: string) => (feitos > 0 ? `${feitos} já ${oQue} antes da falha — essas ficaram gravadas. Selecione as que restaram e tente de novo.` : undefined);
+
   async function paySelected() {
     if (sel.size === 0) return;
     const ids = [...sel];
@@ -235,18 +254,13 @@ export function PaymentsClient({
     setBusy(true);
     setBatchMsg(null);
     try {
-      const res = await fetch('/api/payments/pay-batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setBatchMsg({ tone: 'danger', title: d.error ?? 'Falha ao marcar pagas em lote' }); return; }
+      const r = await emLote(ids, '/api/payments/pay-batch', {}, 'paid', 'Marcando como pagas');
+      if (r.erro) { setBatchMsg({ tone: 'danger', title: r.erro, description: parouNoMeio(r.feitos, 'marcada(s) como paga(s)') }); router.refresh(); return; }
       setSel(new Set());
       setBatchMsg(
-        d.failed?.length
-          ? { tone: 'warning', title: `${d.paid} marcada(s) como paga(s), ${d.failed.length} não passaram`, description: 'As que falharam podem já ter sido pagas por outra pessoa ou estar fora da(s) sua(s) unidade(s).' }
-          : { tone: 'success', title: `${d.paid} pagamento(s) marcado(s) como pago(s)`, description: 'Cada solicitante recebeu um único aviso com o total do que é dele.' },
+        r.falhas
+          ? { tone: 'warning', title: `${r.feitos} marcada(s) como paga(s), ${r.falhas} não passaram`, description: 'As que falharam podem já ter sido pagas por outra pessoa ou estar fora da(s) sua(s) unidade(s).' }
+          : { tone: 'success', title: `${r.feitos} pagamento(s) marcado(s) como pago(s)`, description: 'Cada solicitante foi avisado com o total do que é dele.' },
       );
       router.refresh();
     } finally {
@@ -261,18 +275,13 @@ export function PaymentsClient({
     setBusy(true);
     setBatchMsg(null);
     try {
-      const res = await fetch('/api/payments/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'approveMany', ids }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setBatchMsg({ tone: 'danger', title: d.error ?? 'Falha ao aprovar em lote' }); return; }
+      const r = await emLote(ids, '/api/payments/batch', { action: 'approveMany' }, 'approved', 'Aprovando');
+      if (r.erro) { setBatchMsg({ tone: 'danger', title: r.erro, description: parouNoMeio(r.feitos, 'aprovada(s)') }); router.refresh(); return; }
       setSel(new Set());
       setBatchMsg(
-        d.failed?.length
-          ? { tone: 'warning', title: `${d.approved} aprovada(s), ${d.failed.length} não passaram`, description: 'As que falharam podem já ter sido aprovadas por outra pessoa ou estar fora do seu perfil de aprovação.' }
-          : { tone: 'success', title: `${d.approved} pagamento(s) aprovado(s)`, description: 'O Financeiro foi avisado uma única vez, com o total consolidado.' },
+        r.falhas
+          ? { tone: 'warning', title: `${r.feitos} aprovada(s), ${r.falhas} não passaram`, description: 'As que falharam podem já ter sido aprovadas por outra pessoa ou estar fora do seu perfil de aprovação.' }
+          : { tone: 'success', title: `${r.feitos} pagamento(s) aprovado(s)`, description: 'O Financeiro foi avisado com o total aprovado.' },
       );
       router.refresh();
     } finally {
@@ -289,18 +298,13 @@ export function PaymentsClient({
     setBusy(true);
     setBatchMsg(null);
     try {
-      const res = await fetch('/api/payments/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'rejectMany', ids, reason: reason.trim() }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setBatchMsg({ tone: 'danger', title: d.error ?? 'Falha ao reprovar em lote' }); return; }
+      const r = await emLote(ids, '/api/payments/batch', { action: 'rejectMany', reason: reason.trim() }, 'rejected', 'Reprovando');
+      if (r.erro) { setBatchMsg({ tone: 'danger', title: r.erro, description: parouNoMeio(r.feitos, 'reprovada(s)') }); router.refresh(); return; }
       setSel(new Set());
       setBatchMsg(
-        d.failed?.length
-          ? { tone: 'warning', title: `${d.rejected} reprovada(s), ${d.failed.length} não passaram`, description: 'As que falharam podem já ter sido resolvidas por outra pessoa ou estar fora do seu perfil de aprovação.' }
-          : { tone: 'success', title: `${d.rejected} pagamento(s) reprovado(s)`, description: 'Cada solicitante foi avisado com o motivo.' },
+        r.falhas
+          ? { tone: 'warning', title: `${r.feitos} reprovada(s), ${r.falhas} não passaram`, description: 'As que falharam podem já ter sido resolvidas por outra pessoa ou estar fora do seu perfil de aprovação.' }
+          : { tone: 'success', title: `${r.feitos} pagamento(s) reprovado(s)`, description: 'Cada solicitante foi avisado com o motivo.' },
       );
       router.refresh();
     } finally {

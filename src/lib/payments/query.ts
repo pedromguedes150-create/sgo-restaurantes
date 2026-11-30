@@ -24,7 +24,7 @@ const REQUEST_INCLUDE = {
  * diz "mostrando X de Y". Antes o crachá exibia o tamanho do array — com 340
  * pendências ele dizia 100, e ninguém tinha como saber das outras 240.
  */
-export const LIMITE_DA_LISTA = 500;
+export const LIMITE_DA_LISTA = 1000;
 
 /** Escopo de pagamentos: FINANCE e CEO/ADMIN veem toda a rede; demais, suas unidades. */
 function paymentScope(user: SessionUser): Prisma.PaymentRequestWhereInput {
