@@ -9,6 +9,31 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.233.0 — 2026-11-30 (Pedidos de serviço: Manutenção, TI e Meio ambiente)
+
+**Pedido do Daniel (30/11), a partir dos três prompts do grupo** (módulo de Pedidos no SGO, pedidos no Meio Ambiente e a integração com o TI).
+
+Módulo novo em **Operação → Controles → Pedidos de serviço**. O gerente pede serviço para três áreas, cada uma com o seu sistema — **SGE** (manutenção), **SGTI** (TI) e **GMA** (meio ambiente) —, todos com o mesmo contrato. O SGO é a porta de entrada: manda o pedido, mostra o andamento e devolve a avaliação.
+
+- **Novo pedido:** três botões grandes (tipo desligado aparece como "Em breve"), unidade, setor (ou tipo de serviço, no Meio ambiente), onde exatamente, o que está acontecendo, prioridade, até 4 fotos pela câmera (reduzidas no aparelho) e telefone.
+- **O pedido é gravado primeiro no SGO**, com número próprio (PS-0001), e uma fila leva ao sistema da área. Destino fora do ar não perde pedido: a fila tenta de novo em 1 min, 5 min, 15 min e depois de hora em hora, por 24 horas.
+- **Andamento:** a cada 5 minutos o SGO pergunta ao destino o que mudou. A tela mostra a linha do tempo (na fila, com o técnico, em atendimento, concluído, avaliado), o número do chamado na área e o que foi feito.
+- **Avaliação:** concluído o serviço, quem pediu é avisado e avalia de 1 a 5 estrelas, em até 7 dias. Nota abaixo de 3 exige comentário e o pedido volta para a área.
+- **Meus pedidos | Da unidade**, com filtros de tipo, situação e unidade e a coluna "Avaliado?".
+- **Configurações → Destinos dos pedidos de serviço** (só Administrador): ligar/desligar cada tipo, URL, chave, foto obrigatória, prazo de avaliação, nota mínima e o de-para de unidades.
+
+**Decisões tomadas** (as seis estavam em aberto no alinhamento):
+1. Nome **"Pedidos de serviço"**, em `/modulos/servicos` — "Pedidos" já é a lista ao CD/Fábrica.
+2. **Convive** com o módulo Manutenção e com as abas de Ocorrências; nada foi removido.
+3. Abrem pedido **Gerente, Coordenador e Supervisor** (ajustável em Perfis).
+4. **Cancelar só antes de chegar ao destino** — as APIs ainda não recebem cancelamento.
+5. **Telefone digitado no pedido** e lembrado para o próximo (o cadastro do usuário não tem telefone).
+6. **Foto enviada como arquivo**, sem link público.
+
+⚠️ **Os três tipos nascem desligados.** Para ligar a Manutenção: Configurações → Destinos dos pedidos de serviço → URL `https://sge.sgogeral.com/api/publico/sgo` + a chave que a engenharia entregar. ⚠️ A chave fica cifrada no banco e não é mostrada de novo. ⚠️ O identificador enviado é `rest-<número>`, para não colidir com o SGO dos postos. ⚠️ Nada foi testado contra o SGE, o GMA ou o TI reais (sem chave e sem homologação), nem no navegador: o contrato foi seguido como está nos documentos.
+
+---
+
 ## v1.232.0 — 2026-11-30 (Hora extra: a competência vai de 23 a 22)
 
 **Decisão do Daniel (30/11):** "a competência da hora extra funciona de 23 até 22 do próximo mês: do dia 23/11 até 22/12".

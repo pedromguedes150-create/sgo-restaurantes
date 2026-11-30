@@ -75,6 +75,11 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/vagas/[id]': { modulo: 'VAGAS', exigir: 'ver' },
   '/api/vagas/[id]/curriculo/[cid]': { modulo: 'VAGAS', exigir: 'ver' },
 
+  /* v1.233.0 — Pedidos de serviço: abrir, cancelar e avaliar são 'editar'; a lib confere QUEM (quem pediu, o Admin). */
+  '/api/servicos': { modulo: 'SERVICE_REQUESTS', exigir: 'editar' },
+  '/api/servicos/[id]': { modulo: 'SERVICE_REQUESTS', exigir: 'editar' },
+  '/api/servicos/destinos': { modulo: 'CONFIG_SERVICE_REQUESTS', exigir: 'editar' },
+
   '/api/checklist-forms': { modulo: 'CHECKLIST_FORMS', exigir: 'editar' },
   '/api/checklist-models/import': { modulo: 'CONFIG_MODELS', exigir: 'editar' },
   '/api/checklist-models/export': { modulo: 'CONFIG_MODELS', exigir: 'ver' },
