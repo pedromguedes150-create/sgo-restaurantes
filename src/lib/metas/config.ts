@@ -60,6 +60,8 @@ export const setCancellationsMetaWeight = (u: SessionUser, w: number, o: OpcoesD
 export const setStockMetaWeight = (u: SessionUser, w: number, o: OpcoesDaGravacao = semMotivo) => writeWeight(u, 'STOCK', w, 'STOCK_META_WEIGHT_SET', o);
 export const setInventoryMetaWeight = (u: SessionUser, w: number, o: OpcoesDaGravacao = semMotivo) => writeWeight(u, 'INVENTORY', w, 'INVENTORY_META_WEIGHT_SET', o);
 export const setUtensilsMetaWeight = (u: SessionUser, w: number, o: OpcoesDaGravacao = semMotivo) => writeWeight(u, 'UTENSILS', w, 'UTENSILS_META_WEIGHT_SET', o);
+/** v1.234.0 — o peso da Escala de gerentes como componente. */
+export const setManagerScheduleMetaWeight = (u: SessionUser, w: number, o: OpcoesDaGravacao = semMotivo) => writeWeight(u, 'MANAGER_SCHEDULE', w, 'MANAGER_SCHEDULE_META_WEIGHT_SET', o);
 export const setCertificatesMetaWeight = (u: SessionUser, w: number, o: OpcoesDaGravacao = semMotivo) => writeWeight(u, 'CERTIFICATES', w, 'CERTIFICATES_META_WEIGHT_SET', o);
 /** v1.184.0 — o peso de um componente da auditoria operacional (NOTES_AUDIT, GAS_AUDIT, OIL_AUDIT, PAYMENTS_AUDIT). */
 export const COMPONENTES_DA_AUDITORIA_OPERACIONAL = ['NOTES_AUDIT', 'GAS_AUDIT', 'OIL_AUDIT', 'PAYMENTS_AUDIT'] as const;

@@ -9,6 +9,19 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.234.0 — 2026-11-30 (Meta: a Escala de gerentes vira componente com peso)
+
+**Pedido do Daniel (30/11):** "transforma a escala de gerentes em componente com peso pelo que eu definir".
+
+- A **Escala de gerentes** passa a ser um componente da meta, com **peso** e **status** próprios, como os demais. Mede: gerentes da unidade **com folga ou férias cadastrada no mês ÷ gerentes da unidade**. Com 1 de 2 gerentes com folga e peso 10, a unidade ganha 5 dos 10 pontos.
+- **Como ligar:** Performance → Metas → Configuração da Meta → linha "Escala de gerentes": informe o **peso** e mude o **status para Ativo** (as duas coisas pedem motivo e mês de vigência).
+- **O desconto antigo** (X% por gerente sem folga) continua existindo, numa linha própria logo abaixo, e vale **só enquanto o componente não tiver peso e status Ativo**. Com o componente valendo, o desconto sai — os dois nunca somam.
+- Na **nota individual do gerente**, o componente é da pessoa: quem tem a própria folga cadastrada fica com 100% dele; quem não tem, 0%.
+
+⚠️ Nada muda sozinho: o componente nasce com peso 0, então até você definir o peso e ativar, a nota segue com o desconto de sempre. ⚠️ A mudança vale do mês de vigência em diante; meses encerrados não são recalculados. ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.233.0 — 2026-11-30 (Pedidos de serviço: Manutenção, TI e Meio ambiente)
 
 **Pedido do Daniel (30/11), a partir dos três prompts do grupo** (módulo de Pedidos no SGO, pedidos no Meio Ambiente e a integração com o TI).

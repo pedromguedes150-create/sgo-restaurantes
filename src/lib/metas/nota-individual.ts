@@ -34,7 +34,7 @@ import type { ComponenteDaMeta } from './pontuacao';
 /** Componentes medidos dia a dia, pelo plantão. */
 export const COMPONENTES_POR_PLANTAO = ['TASKS', 'WASTE', 'COMMANDS', 'CASH'] as const;
 /** Componentes que já são da pessoa (um registro por destinatário). */
-export const COMPONENTES_POR_PESSOA = ['COMMUNICATION'] as const;
+export const COMPONENTES_POR_PESSOA = ['COMMUNICATION', 'MANAGER_SCHEDULE'] as const;
 export const COMPONENTES_INDIVIDUAIS: readonly string[] = [...COMPONENTES_POR_PLANTAO, ...COMPONENTES_POR_PESSOA];
 
 /** Abaixo de 25% da parte que caberia a ele, o componente cai na proporção. */

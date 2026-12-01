@@ -125,8 +125,13 @@ describe('meta por módulo', () => {
 
   it('módulo com indicador mostra o valor; sem indicador fica sem campo (valor nulo)', () => {
     const escala = linhas.find((l) => l.key === 'MANAGER_SCHEDULE');
-    expect(escala?.indicador?.tipo).toBe('DESCONTO');
-    expect(escala?.valor).toBe(5);
+    /* v1.234.0: a Escala de gerentes virou componente com PESO; o desconto antigo é a linha logo abaixo. */
+    expect(escala?.indicador?.tipo).toBe('PESO');
+    expect(escala?.valor).toBe(0);
+    const desconto = linhas.find((l) => l.key === 'MANAGER_SCHEDULE_DISCOUNT');
+    expect(desconto?.indicador?.tipo).toBe('DESCONTO');
+    expect(desconto?.valor).toBe(5);
+    expect(desconto?.status).toBeNull();
     const desperdicio = linhas.find((l) => l.key === 'WASTE');
     expect(desperdicio?.valor).toBe(2);
     const ocorrencias = linhas.find((l) => l.key === 'OCCURRENCES');

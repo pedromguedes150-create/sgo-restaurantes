@@ -93,6 +93,7 @@ export async function fatosDaUnidade(unitId: string, yearMonth: string): Promise
       COMMANDS: porCobertura(diasDeComandas, comandas.map((c) => ({ dia: c.operationalDate, autor: c.createdById }))),
       CASH: porCobertura(decorridos, cofre.map((c) => ({ dia: diaEmBrasilia(c.createdAt), autor: c.createdById }))),
     },
-    porPessoa: { COMMUNICATION: pessoas },
+    /* v1.234.0 — Escala de gerentes: cada gerente responde pela PRÓPRIA folga do mês. */
+    porPessoa: { COMMUNICATION: pessoas, MANAGER_SCHEDULE: Object.fromEntries(gerentes.map((g) => [g.id, g.managerLeaves.length > 0 ? { done: 1, missed: 0 } : { done: 0, missed: 1 }])) },
   };
 }
