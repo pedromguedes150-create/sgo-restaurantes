@@ -66,7 +66,13 @@ export const COMPONENTES_DA_META: { key: string; name: string; pesoPadrao: numbe
   { key: 'GAS_AUDIT', name: 'Recebimento de gás (auditoria de lançamento)', pesoPadrao: 0 },
   { key: 'OIL_AUDIT', name: 'Coleta de óleo (auditoria de lançamento)', pesoPadrao: 0 },
   { key: 'PAYMENTS_AUDIT', name: 'Pagamentos (auditoria de lançamento)', pesoPadrao: 0 },
+  /* v1.234.0 — Escala de gerentes como COMPONENTE (decisão do Daniel, 30/11/2026). Nasce com peso 0: enquanto o
+     Admin não der peso e status Ativo, vale o desconto de sempre (% por gerente sem folga). Os dois nunca somam. */
+  { key: 'MANAGER_SCHEDULE', name: 'Escala de gerentes (folgas do mês cadastradas)', pesoPadrao: 0 },
 ];
+
+/** A Escala de gerentes conta como componente neste mês? (peso > 0 E status Ativo — senão, vale o desconto.) */
+export const escalaDeGerentesComoComponente = (peso: number, status: StatusDoComponente) => peso > 0 && status === 'ATIVO';
 /* As chaves de peso seguem as de sempre (`<KEY>_META_WEIGHT`, exceto a da
    avaliação, que nasceu como EVALUATION_META_WEIGHT). */
 const CHAVE_DO_PESO: Record<string, string> = { PEOPLE_EVALUATION: 'EVALUATION_META_WEIGHT' };

@@ -1,5 +1,6 @@
 import type { ComponenteDaMeta, DescontoDaMeta } from './pontuacao';
 import { carregarConfigDaMeta } from './vigencia';
+import { escalaDeGerentesComoComponente } from './vigencia-regras';
 
 /**
  * OS COMPONENTES DA META (v1.174.0) — uma lista só, lida pela nota e pelo
@@ -19,7 +20,7 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
   ]);
   /* v1.180.0 — peso e status VIGENTES NO MÊS pedido, numa leitura só (mês fechado = os valores que valiam nele). */
   const vig = await carregarConfigDaMeta(yearMonth);
-  const [tasks, t, c, e, w, cm, cash, sch, canc, st, inv, ut, cert, opNotes, opGas, opOil, opPay] = await Promise.all([
+  const [tasks, t, c, e, w, cm, cash, sch, canc, st, inv, ut, cert, opNotes, opGas, opOil, opPay, ml] = await Promise.all([
     cfg.getChecklistsCoverage(unitId, yearMonth),
     getTrainingMonthStats(unitId, yearMonth),
     getCommunicationMonthStats(unitId, yearMonth),
@@ -37,6 +38,8 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
     getOperationalAuditCoverage('GAS', unitId, yearMonth, vig),
     getOperationalAuditCoverage('OIL', unitId, yearMonth, vig),
     getOperationalAuditCoverage('PAYMENTS', unitId, yearMonth, vig),
+    /* v1.234.0 — só mede quando há peso: sem peso vale o desconto e a linha não aparece. */
+    vig.peso('MANAGER_SCHEDULE') > 0 ? import('./escala-gerentes').then((m) => m.getManagerLeaveMetaStats(unitId, yearMonth)) : null,
   ]);
   /* v1.184.0 — auditoria operacional: o % é 100 − (falhas × % por falha), limitado a 100%; o nome traz a conformidade. */
   const resComandas = await import('@/lib/commands/painel').then((m) => m.resultadoOperacional(unitId, yearMonth)).catch(() => null);
@@ -67,6 +70,8 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
     comp('GAS_AUDIT', op('Recebimento de gás', opGas), opGas),
     comp('OIL_AUDIT', op('Coleta de óleo', opOil), opOil),
     comp('PAYMENTS_AUDIT', op('Pagamentos', opPay), opPay),
+    /* v1.234.0 — gerentes COM folga/férias no mês ÷ gerentes da unidade; o nome diz quem falta. */
+    comp('MANAGER_SCHEDULE', ml && ml.semFolga > 0 ? `Escala de gerentes — sem folga cadastrada: ${ml.nomesSemFolga.join(', ')}` : 'Escala de gerentes (folgas do mês cadastradas)', ml ? { done: ml.gerentes - ml.semFolga, missed: ml.semFolga } : { done: 0, missed: 0 }),
   ];
 }
 
@@ -82,11 +87,13 @@ export async function descontosDaMeta(unitId: string, yearMonth: string): Promis
   /* v1.180.0 — os % de desconto vigentes NO MÊS (uma leitura só). */
   const [vig, lateCount, mlStats] = await Promise.all([carregarConfigDaMeta(yearMonth), countLateEntries(unitId, yearMonth), getManagerLeaveMetaStats(unitId, yearMonth)]);
   const penaltyPct = vig.descontoForaDoPrazo;
-  const mlPct = vig.descontoEscalaGerentes;
+  /* v1.234.0 — com a Escala de gerentes valendo como COMPONENTE (peso > 0 e Ativo), o desconto sai: nunca os dois. */
+  const comoComponente = escalaDeGerentesComoComponente(vig.peso('MANAGER_SCHEDULE'), vig.status('MANAGER_SCHEDULE'));
+  const mlPct = comoComponente ? 0 : vig.descontoEscalaGerentes;
   return {
     lista: [
       { name: 'Fora do prazo', quantidade: lateCount, pct: penaltyPct, detalhe: lateCount > 0 ? `${lateCount} lançamento(s) com data corrigida ou lançado(s) pela supervisão` : undefined },
-      { name: 'Escala de gerentes', quantidade: mlStats.semFolga, pct: mlPct, detalhe: mlStats.nomesSemFolga.length ? `sem folga cadastrada: ${mlStats.nomesSemFolga.join(', ')}` : undefined, individual: { userIds: mlStats.idsSemFolga } },
+      ...(comoComponente ? [] : [{ name: 'Escala de gerentes', quantidade: mlStats.semFolga, pct: mlPct, detalhe: mlStats.nomesSemFolga.length ? `sem folga cadastrada: ${mlStats.nomesSemFolga.join(', ')}` : undefined, individual: { userIds: mlStats.idsSemFolga } }]),
     ],
     lateEntry: { count: lateCount, pct: penaltyPct },
     managerLeave: { gerentes: mlStats.gerentes, semFolga: mlStats.semFolga, nomesSemFolga: mlStats.nomesSemFolga, pct: mlPct },

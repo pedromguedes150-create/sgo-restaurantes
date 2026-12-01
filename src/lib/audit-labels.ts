@@ -113,6 +113,7 @@ const ENTITIES: [string, string][] = [
   ['MANAGER_SCHEDULE', 'Horário do gerente'],
   ['MANAGER_LEAVE', 'Folga/férias do gerente'],
   ['MANAGER_LEAVE_META_PENALTY', 'Desconto da meta: folga do gerente'],
+  ['MANAGER_SCHEDULE_META_WEIGHT', 'Peso da meta: Escala de gerentes'],
   ['META_STATUS', 'Status do componente da meta'],
   ['TERMINATION', 'Desligamento'],
   ['CERT_EXPECTATION', 'Auditoria de atestados'],

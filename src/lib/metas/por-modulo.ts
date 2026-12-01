@@ -111,9 +111,9 @@ export const INDICADORES: Record<string, IndicadorDeModulo> = {
     como: 'Mês fechado sem avaliação penaliza.',
   },
   MANAGER_SCHEDULE: {
-    entity: 'managerLeaveMeta', tipo: 'DESCONTO',
-    indicador: 'Gerente com as folgas do mês cadastradas',
-    como: 'Cada gerente/coordenador da unidade SEM folga nem férias lançada no mês desconta X% da nota. Dois sem folga = 2 × X%.',
+    entity: 'managerScheduleMeta', tipo: 'PESO',
+    indicador: 'Gerentes com as folgas do mês cadastradas',
+    como: 'Gerentes/coordenadores da unidade COM folga ou férias lançada no mês ÷ gerentes da unidade. Só conta com peso maior que zero E status Ativo; aí o desconto por gerente (linha abaixo) deixa de valer — os dois nunca somam.',
   },
   NOTES: {
     entity: 'lateEntry', tipo: 'DESCONTO',
@@ -151,6 +151,8 @@ export const INDICADORES: Record<string, IndicadorDeModulo> = {
 export interface LinhaExtra { key: string; label: string; indicador: IndicadorDeModulo }
 const COMO_AUDITORIA = 'Ocorrência informada pela supervisão × lançamento no SGO. Conformidade = (conformes + justificadas) ÷ (conformes + justificadas + falhas confirmadas). Cada falha confirmada desconta X% do PESO (acumula até 100%). Lançamento auditado sai do "Fora do prazo" — nunca conta duas vezes. Prazo e % em "Parâmetros da auditoria operacional". Mês sem ocorrência decidida = neutro.';
 export const INDICADORES_EXTRAS: Record<string, LinhaExtra[]> = {
+  /* v1.234.0 — o desconto antigo segue configurável: é ele que vale enquanto o componente acima não estiver com peso e Ativo. */
+  MANAGER_SCHEDULE: [{ key: 'MANAGER_SCHEDULE_DISCOUNT', label: 'Escala de gerentes — desconto por gerente sem folga (vale só sem o peso acima)', indicador: { entity: 'managerLeaveMeta', tipo: 'DESCONTO', indicador: 'Gerente sem folga cadastrada no mês', como: 'Cada gerente/coordenador da unidade SEM folga nem férias lançada no mês desconta X% da nota. Dois sem folga = 2 × X%. Deixa de valer quando a Escala de gerentes tem peso e está Ativa.' } }],
   NOTES: [{ key: 'NOTES_AUDIT', label: 'Notas recebidas — auditoria de lançamento', indicador: { entity: 'notesAuditMeta', tipo: 'PESO', indicador: 'Nota esperada lançada no prazo (auditoria por ocorrência)', como: COMO_AUDITORIA } }],
   GAS: [{ key: 'GAS_AUDIT', label: 'Recebimento de gás — auditoria de lançamento', indicador: { entity: 'gasAuditMeta', tipo: 'PESO', indicador: 'Entrega de gás esperada lançada no prazo (auditoria por ocorrência)', como: COMO_AUDITORIA } }],
   OIL: [{ key: 'OIL_AUDIT', label: 'Coleta de óleo — auditoria de lançamento', indicador: { entity: 'oilAuditMeta', tipo: 'PESO', indicador: 'Coleta esperada lançada no prazo (auditoria por ocorrência)', como: COMO_AUDITORIA } }],
@@ -219,7 +221,7 @@ export function linhasPorModulo(
         });
         for (const extra of INDICADORES_EXTRAS[key] ?? []) {
           if (linhas.some((l) => l.key === extra.key)) continue;
-          linhas.push({ key: extra.key, label: extra.label, area: area.titulo, indicador: extra.indicador, valor: valores[extra.indicador.entity] ?? 0, status: status[extra.key] ?? 'ATIVO', compartilhadoCom: [] });
+          linhas.push({ key: extra.key, label: extra.label, area: area.titulo, indicador: extra.indicador, valor: valores[extra.indicador.entity] ?? 0, status: extra.indicador.tipo === 'PESO' ? status[extra.key] ?? 'ATIVO' : null, compartilhadoCom: [] });
         }
       }
     }

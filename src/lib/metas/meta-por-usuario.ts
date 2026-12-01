@@ -198,7 +198,7 @@ export function metaDoUsuario(unidades: MetaDaUnidade[], pesos: PesoDaMeta[]): M
 export const ROTULO_CURTO_DO_COMPONENTE: Record<string, string> = {
   TASKS: 'Checklists', TRAINING: 'Treinamentos', COMMUNICATION: 'Comunicados', PEOPLE_EVALUATION: 'Avaliações',
   WASTE: 'Desperdício', COMMANDS: 'Comandas', CASH: 'Cofre', SCHEDULE: 'Escala', CANCELLATIONS: 'Cancelamentos',
-  STOCK: 'Estoque', INVENTORY: 'Inventário', UTENSILS: 'Utensílios', CERTIFICATES: 'Atestados',
+  STOCK: 'Estoque', INVENTORY: 'Inventário', UTENSILS: 'Utensílios', CERTIFICATES: 'Atestados', MANAGER_SCHEDULE: 'Escala de gerentes',
 };
 export const rotuloCurto = (key: string, name: string) => ROTULO_CURTO_DO_COMPONENTE[key] ?? name;
 

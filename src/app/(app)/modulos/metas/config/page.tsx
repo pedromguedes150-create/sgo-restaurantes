@@ -40,7 +40,7 @@ export default async function MetaConfigPage() {
 
   const valores: Record<string, number> = {
     tasksMeta: vig.peso('TASKS'), wasteMeta: vig.peso('WASTE'), commandsMeta: vig.peso('COMMANDS'), communication: vig.peso('COMMUNICATION'),
-    training: vig.peso('TRAINING'), evaluation: vig.peso('PEOPLE_EVALUATION'), lateEntry: vig.descontoForaDoPrazo, managerLeaveMeta: vig.descontoEscalaGerentes,
+    training: vig.peso('TRAINING'), evaluation: vig.peso('PEOPLE_EVALUATION'), lateEntry: vig.descontoForaDoPrazo, managerLeaveMeta: vig.descontoEscalaGerentes, managerScheduleMeta: vig.peso('MANAGER_SCHEDULE'),
     cashMeta: vig.peso('CASH'), scheduleMeta: vig.peso('SCHEDULE'), cancellationsMeta: vig.peso('CANCELLATIONS'), stockMeta: vig.peso('STOCK'),
     inventoryMeta: vig.peso('INVENTORY'), utensilsMeta: vig.peso('UTENSILS'), certificatesMeta: vig.peso('CERTIFICATES'),
     notesAuditMeta: vig.peso('NOTES_AUDIT'), gasAuditMeta: vig.peso('GAS_AUDIT'), oilAuditMeta: vig.peso('OIL_AUDIT'), paymentsAuditMeta: vig.peso('PAYMENTS_AUDIT'),
