@@ -74,6 +74,31 @@ export function competenciaDeHoje(agora = new Date()): Competencia {
   return montarCompetencia(agora.getFullYear(), agora.getMonth() + 1);
 }
 
+/**
+ * Em que mês a TELA abre (v1.239.0). A planilha de um mês só sai depois que ele
+ * fecha: abrindo no mês corrente, a tela passava o mês inteiro vazia. Sem mês
+ * pedido na URL, abre no ÚLTIMO mês que já tem importação; mês pedido vence
+ * sempre (é como se chega ao mês corrente para conferir o que falta).
+ * Sem importação nenhuma, ou com o mês corrente já importado, é o corrente.
+ */
+export function competenciaInicial(pedida: unknown, comDados: Competencia[], hoje: Competencia): { competencia: Competencia; automatica: boolean } {
+  if (competenciaValida(pedida)) return { competencia: pedida, automatica: false };
+  const ultima = [...comDados].filter((c) => c <= hoje).sort().reverse()[0];
+  if (ultima && ultima !== hoje) return { competencia: ultima, automatica: true };
+  return { competencia: hoje, automatica: false };
+}
+
+/**
+ * Para qual mês o botão "Importar planilha" aponta: quando a tela abriu sozinha
+ * num mês já COMPLETO, a próxima planilha é a do mês seguinte (nunca além do
+ * corrente); mês incompleto ou escolhido à mão, o próprio mês.
+ */
+export function competenciaParaImportar(mostrada: Competencia, o: { automatica: boolean; completo: boolean }, hoje: Competencia): Competencia {
+  if (!o.automatica || !o.completo) return mostrada;
+  const seguinte = deslocarCompetencia(mostrada, 1);
+  return seguinte > hoje ? hoje : seguinte;
+}
+
 // ── As três regras ────────────────────────────────────────────────────────
 
 /** Os números crus de uma unidade num mês — o que as planilhas somaram. */

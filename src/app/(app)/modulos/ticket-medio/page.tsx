@@ -6,7 +6,7 @@ import { LargeTitle } from '@/components/layout/page-chrome';
 import { Banner } from '@/components/ui/ds/banner';
 import { SeletorDeCompetencia } from '@/components/ticket-media/seletor-de-competencia';
 import { PainelDoTicketClient } from '@/components/ticket-media/painel-do-ticket';
-import { competenciaDeHoje, competenciaValida, partesDaCompetencia, rotuloDaCompetencia } from '@/lib/ticket-media/calculo';
+import { competenciaDeHoje, competenciaInicial, competenciaParaImportar, partesDaCompetencia, rotuloDaCompetencia } from '@/lib/ticket-media/calculo';
 import { participantesEm } from '@/lib/ticket-media/participacao';
 import { competenciasComDados, getPainel } from '@/lib/ticket-media/query';
 
@@ -27,7 +27,10 @@ export default async function TicketMedioPage({
 }) {
   const user = (await getSessionUser())!;
 
-  const competencia = competenciaValida(searchParams.competencia) ? searchParams.competencia : competenciaDeHoje();
+  /* v1.239.0 — sem mês na URL, a tela abre no último mês com planilha importada (a do mês corrente só sai quando ele fecha). */
+  const comDados = await competenciasComDados(user);
+  const hoje = competenciaDeHoje();
+  const { competencia, automatica } = competenciaInicial(searchParams.competencia, comDados, hoje);
   const participantes = await participantesEm(user, competencia);
 
   /* Unidade pedida que não participa não vira painel zerado: painel zerado
@@ -37,10 +40,9 @@ export default async function TicketMedioPage({
   const unitId = participa ? pedida : null;
 
   const painel = await getPainel(user, { competencia, unitId });
-  const [podeImportar, podeConfigurar, comDados] = await Promise.all([
+  const [podeImportar, podeConfigurar] = await Promise.all([
     viewableNavHrefs(user.role).then((hs) => hs.includes('/modulos/ticket-medio/importar')),
     canEditModule(user.role, 'CONFIG_TICKET_MEDIA'),
-    competenciasComDados(user),
   ]);
 
   /* Anos oferecidos: os que já têm lançamento, mais o corrente — para o mês em
@@ -64,6 +66,17 @@ export default async function TicketMedioPage({
         <SeletorDeCompetencia competencia={competencia} anos={anos} />
       </div>
 
+      {automatica && (
+        <div data-testid="aviso-ultimo-mes">
+          <Banner
+            tone="info"
+            title={`Mostrando ${rotuloDaCompetencia(competencia)} — o último mês com planilha importada`}
+            description={`${rotuloDaCompetencia(hoje)} ainda não tem importação — a planilha sai quando o mês fecha.`}
+            action={<Link href={`/modulos/ticket-medio?competencia=${hoje}`} className="sgo-link" data-testid="ver-mes-corrente">Ver {rotuloDaCompetencia(hoje)} →</Link>}
+          />
+        </div>
+      )}
+
       {pedida && !participa && (
         <Banner
           tone="info"
@@ -78,6 +91,7 @@ export default async function TicketMedioPage({
         unitId={unitId}
         podeImportar={podeImportar}
         competencia={competencia}
+        importarEm={competenciaParaImportar(competencia, { automatica, completo: painel.completo }, hoje)}
         ultimaComDados={comDados[0] ?? null}
       />
     </div>
