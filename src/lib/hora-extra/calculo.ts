@@ -18,12 +18,19 @@ import { competenciaDaHoraExtra, rotuloDaCompetencia, somarMeses } from '@/lib/p
 
 /* ───────────────────────── filtro ───────────────────────── */
 
-export type PeriodoHE = 'mes' | '3m' | '6m' | 'ano' | 'personalizado';
+export type PeriodoHE = '2m' | 'mes' | '3m' | '6m' | 'ano' | 'personalizado';
+/**
+ * O período em que a tela ABRE (v1.235.0): mês atual E o anterior. A hora extra
+ * conta pelo dia trabalhado; abrindo só no mês atual, a de 30/11 lançada em
+ * 01/12 "sumia" para o gerente no começo de todo mês.
+ */
+export const PERIODO_PADRAO_HE: PeriodoHE = '2m';
 export type StatusHE = 'TODOS' | PaymentStatus;
 export type AbaHE = 'dashboard' | 'solicitacoes' | 'fechamento';
 
 export const PERIODOS_HE: { value: PeriodoHE; label: string }[] = [
-  { value: 'mes', label: 'Mês atual' },
+  { value: '2m', label: 'Mês atual e anterior' },
+  { value: 'mes', label: 'Só o mês atual' },
   { value: '3m', label: 'Últimos 3 meses' },
   { value: '6m', label: 'Últimos 6 meses' },
   { value: 'ano', label: 'Ano atual' },
@@ -71,7 +78,7 @@ export function lerFiltroHE(sp: { get(k: string): string | null }): FiltroHE {
   const mes = sp.get('mes') ?? '';
   return {
     aba: um<AbaHE>(sp.get('aba'), ['dashboard', 'solicitacoes', 'fechamento'], 'dashboard'),
-    periodo: um<PeriodoHE>(sp.get('periodo'), PERIODOS_HE.map((p) => p.value), 'mes'),
+    periodo: um<PeriodoHE>(sp.get('periodo'), PERIODOS_HE.map((p) => p.value), PERIODO_PADRAO_HE),
     de: ISO.test(de) ? de : undefined,
     ate: ISO.test(ate) ? ate : undefined,
     unitId: sp.get('unidade') || undefined,
@@ -85,7 +92,7 @@ export function lerFiltroHE(sp: { get(k: string): string | null }): FiltroHE {
 export function queryDoFiltroHE(f: Partial<FiltroHE>): string {
   const p = new URLSearchParams();
   if (f.aba && f.aba !== 'dashboard') p.set('aba', f.aba);
-  if (f.periodo && f.periodo !== 'mes') p.set('periodo', f.periodo);
+  if (f.periodo && f.periodo !== PERIODO_PADRAO_HE) p.set('periodo', f.periodo);
   if (f.periodo === 'personalizado') {
     if (f.de) p.set('de', f.de);
     if (f.ate) p.set('ate', f.ate);
@@ -119,6 +126,7 @@ export function resolverPeriodoHE(f: Pick<FiltroHE, 'periodo' | 'de' | 'ate'>, h
   const mes = hoje.slice(0, 7);
   const rotuloFaixa = (ini: string) => `${rotuloDaCompetencia(ini)} a ${rotuloDaCompetencia(mes)}`;
   switch (f.periodo) {
+    case '2m': { const ini = somarMeses(mes, -1); return { de: `${ini}-01`, ate: fimDoMes(mes), rotulo: rotuloFaixa(ini) }; }
     case '3m': { const ini = somarMeses(mes, -2); return { de: `${ini}-01`, ate: fimDoMes(mes), rotulo: rotuloFaixa(ini) }; }
     case '6m': { const ini = somarMeses(mes, -5); return { de: `${ini}-01`, ate: fimDoMes(mes), rotulo: rotuloFaixa(ini) }; }
     case 'ano': { const y = hoje.slice(0, 4); return { de: `${y}-01-01`, ate: `${y}-12-31`, rotulo: `ano de ${y}` }; }
