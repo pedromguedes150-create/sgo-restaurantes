@@ -4,7 +4,9 @@ import { permissaoDeRota } from '@/lib/permissions/links';
 import { FamilyTabs } from '@/components/layout/family-tabs';
 import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
-import { getMetaBreakdown, getMetaRanking } from '@/lib/metas/query';
+import { getMetaBreakdown } from '@/lib/metas/query';
+import { getQuadroDePontos } from '@/lib/metas/pontos-dados';
+import { ResumoDePontos, PontosPorUnidade, DesempenhoDosGerentes } from '@/components/metas/pontos-da-meta';
 import { getUnitMonthScore } from '@/lib/tasks/summary';
 import { getLateEntryPenaltyPct } from '@/lib/late-entry';
 import { LateEntryConfig } from '@/components/metas/late-entry-config';
@@ -15,7 +17,7 @@ import { Card, PanelHeader } from '@/components/sgo/panel';
 import { List, ListRow } from '@/components/ui/ds/list-row';
 import { ProgressBar } from '@/components/ui/ds/progress-bar';
 import { shortUnitName } from '@/lib/unit-name';
-import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity } from 'lucide-react';
+import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity, Sigma, Users } from 'lucide-react';
 import { getUsoDoSgo } from '@/lib/metas/uso';
 import { UsoDoSgoView } from '@/components/metas/uso-do-sgo';
 import { comporMeta, resumirRanking } from '@/lib/metas/graficos';
@@ -64,7 +66,11 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
       </div>
     );
   }
-  const ranking = isAdminView ? await getMetaRanking(user, ym) : [];
+  /* v1.236.0 — o quadro de pontos: a meta de cada unidade do alcance aberta em pontos (a MESMA conta da nota) e,
+     para quem vê a rede, o desempenho de cada gerente. O ranking sai daqui — é o mesmo scorePct, sem segunda passada. */
+  const quadro = await getQuadroDePontos(user, ym, { comGerentes: isAdminView });
+  const ranking = isAdminView ? quadro.unidades.map((u) => ({ unitId: u.unitId, name: u.unitName, scorePct: u.notaPct })) : [];
+  const pontosDaSelecionada = selected ? quadro.unidades.find((u) => u.unitId === selected.id) : undefined;
   const breakdown = selected ? await getMetaBreakdown(selected.id, ym) : [];
   const score = selected ? await getUnitMonthScore(selected.id, ym) : null;
   const lateEntryPct = user.role === 'ADMIN' ? await getLateEntryPenaltyPct() : null;
@@ -129,6 +135,20 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
         </Card>
       )}
 
+      {isAdminView && quadro.unidades.length > 1 && (
+        <Card>
+          <PanelHeader title="Pontos por unidade" icon={<span className="sgo-panel__ic sgo-panel__ic--blue" aria-hidden><Sigma className="h-4 w-4" /></span>} count={quadro.unidades.length} />
+          <PontosPorUnidade linhas={quadro.unidades} soma={quadro.somaDasUnidades} selecionada={selected?.id} hrefDe={(id) => linkFor({ unit: id })} />
+        </Card>
+      )}
+
+      {isAdminView && (
+        <Card>
+          <PanelHeader title="Desempenho dos gerentes" icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><Users className="h-4 w-4" /></span>} count={quadro.gerentes.length} />
+          <DesempenhoDosGerentes linhas={quadro.gerentes} modo={quadro.modo} selecionada={selected?.id} />
+        </Card>
+      )}
+
       {selected && score && (
         <>
           {/* Roscas (v1.163.0): a meta da unidade, a rede por faixa e as tarefas do mês. */}
@@ -153,6 +173,7 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
                 <p className="text-sm text-ink-500">Sem tarefas resolvidas no mês ainda.</p>
               ) : (
                 <>
+                  {pontosDaSelecionada && <div className="mb-4"><ResumoDePontos p={pontosDaSelecionada} /></div>}
                   <ProgressBar
                     className="mb-4"
                     label={isAdminView ? shortUnitName(selected.name) : 'Minha Meta do Mês'}
