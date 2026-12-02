@@ -272,4 +272,32 @@ describe('v1.219.0 — um inventário por LOCAL e envio sem auditoria', () => {
     const lan = series.find((s) => s.local === 'Lanchonete')!;
     expect(lan.comparacao.totalAtual).toBe(lan.ultima.itens.length * 3);
   });
+
+  it('auditoria desligada: o pendente vira concluído sozinho, na data do envio (v1.240.0)', async () => {
+    const { concluirPendentesSemAuditoria, NOTA_CONCLUIDO_SEM_AUDITORIA } = await import('@/lib/utensilios/inventario');
+    const u = await prisma.unit.create({ data: { code: `UT-C-${sfx}`, name: `Auto ${sfx}`, timezone: 'America/Sao_Paulo', cutoffHour: 4 } });
+    const enviado = new Date('2026-10-26T12:13:00Z');
+    const mk = () => prisma.utensilInventory.create({ data: { unitId: u.id, local: 'Restaurante', managerId: gerenteAId, managerName: 'Tayane', createdById: gerenteAId, createdByName: 'Tayane', status: 'PENDENTE', sentAt: enviado, firstSentAt: enviado } });
+    const a = await mk();
+    try {
+      /* Chave LIGADA: nada muda. */
+      await prisma.appSetting.upsert({ where: { key: 'UTENSILS_AUDIT_REQUIRED' }, create: { key: 'UTENSILS_AUDIT_REQUIRED', value: 'true' }, update: { value: 'true' } });
+      expect(await concluirPendentesSemAuditoria([u.id])).toBe(0);
+      expect((await prisma.utensilInventory.findUnique({ where: { id: a.id } }))!.status).toBe('PENDENTE');
+
+      await prisma.appSetting.deleteMany({ where: { key: 'UTENSILS_AUDIT_REQUIRED' } });
+      expect(await concluirPendentesSemAuditoria([u.id])).toBe(1);
+      const depois = (await prisma.utensilInventory.findUnique({ where: { id: a.id }, include: { events: true } }))!;
+      expect(depois.status).toBe('APROVADO');
+      expect(depois.approvedAt?.toISOString()).toBe(enviado.toISOString());
+      expect(depois.auditorName).toBeNull(); // sem auditor = "Concluído" na tela
+      expect(depois.events.some((e) => e.kind === 'APROVADO' && e.note === NOTA_CONCLUIDO_SEM_AUDITORIA)).toBe(true);
+      /* Idempotente. */
+      expect(await concluirPendentesSemAuditoria([u.id])).toBe(0);
+    } finally {
+      await prisma.appSetting.upsert({ where: { key: 'UTENSILS_AUDIT_REQUIRED' }, create: { key: 'UTENSILS_AUDIT_REQUIRED', value: 'true' }, update: { value: 'true' } });
+      await prisma.utensilInventory.deleteMany({ where: { unitId: u.id } });
+      await prisma.unit.delete({ where: { id: u.id } });
+    }
+  });
 });

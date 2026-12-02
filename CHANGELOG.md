@@ -9,6 +9,18 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.240.0 — 2026-12-02 (Inventário de Utensílios: pendente de auditoria vira concluído)
+
+**Pedido do Daniel (02/12, print do Moreira):** "não quero que deixe pendente para auditar; se o gerente fez o inventário, já está ok".
+
+- Com a auditoria desligada (o padrão), todo inventário que estava **"Pendente de auditoria"** passa a **"Concluído"** sozinho, na data em que o gerente enviou. Vale para os antigos, como o do Moreira de 26/10.
+- Inventário novo já nascia concluído no envio (v1.219.0); isso não mudou.
+- Se um dia a auditoria for ligada em Configurações → Utensílios, volta o fluxo de aprovar ou devolver, e nada é concluído sozinho.
+
+⚠️ Muda a decisão da v1.219.0 (o pendente antigo era aprovado à mão). ⚠️ Não verificado no navegador nem com banco local; o teste de integração roda no CI.
+
+---
+
 ## v1.239.0 — 2026-12-02 (Ticket Médio: a tela abre no último mês importado)
 
 **Pedido do Daniel (02/12, prints):** em dezembro a tela do Ticket Médio abria vazia, porque a planilha de dezembro só é importada em janeiro.

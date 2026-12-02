@@ -4,6 +4,7 @@ import { requestContext } from '@/lib/auth/service';
 import { guardaDaRota } from '@/lib/permissions/guarda-rota-api';
 import { adicionarUtensilio, ativarUtensilio, moverUtensilio, renomearUtensilio } from '@/lib/utensilios/catalogo';
 import { definirAuditoria } from '@/lib/utensilios/config';
+import { concluirPendentesSemAuditoria } from '@/lib/utensilios/inventario';
 
 /** Lista padrão de utensílios (Configurações → Utensílios): adicionar, renomear, ativar/desativar, mover. */
 export async function POST(req: Request) {
@@ -18,7 +19,9 @@ export async function POST(req: Request) {
   if (acao === 'auditoria') {
     const a = await definirAuditoria(user, b?.exigir === true, ctx);
     if (!a.ok) return NextResponse.json({ error: 'Só o Administrador muda esta regra.', reason: a.reason }, { status: 403 });
-    return NextResponse.json(a);
+    /* v1.240.0 — desligou a auditoria: os pendentes são concluídos na hora. */
+    const concluidos = b?.exigir === true ? 0 : await concluirPendentesSemAuditoria().catch(() => 0);
+    return NextResponse.json({ ...a, concluidos });
   }
   const r = acao === 'adicionar' ? await adicionarUtensilio(user, String(b?.nome ?? ''), ctx)
     : acao === 'renomear' ? await renomearUtensilio(user, id, String(b?.nome ?? ''), ctx)

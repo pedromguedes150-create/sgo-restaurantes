@@ -186,6 +186,33 @@ export async function enviarInventario(user: SessionUser, id: string, p: Preench
   return { ok: true, id, status: novo };
 }
 
+export const NOTA_CONCLUIDO_SEM_AUDITORIA = 'Concluído sem auditoria — a auditoria está desligada.';
+
+/**
+ * PENDENTE VIRA CONCLUÍDO quando a auditoria está desligada (v1.240.0 — pedido
+ * do Daniel, 02/12/2026: "se o gerente fez o inventário, já está ok").
+ * O que foi enviado enquanto a auditoria era exigida ficava "Pendente de
+ * auditoria" para sempre. Com a chave desligada, esses inventários são
+ * concluídos sozinhos, na data em que foram enviados, sem auditor. Com a chave
+ * ligada, nada acontece. Idempotente; as telas chamam ao abrir.
+ */
+export async function concluirPendentesSemAuditoria(unitIds?: string[]): Promise<number> {
+  if (await exigeAuditoria()) return 0;
+  const pendentes = await prisma.utensilInventory.findMany({
+    where: { status: 'PENDENTE', ...(unitIds ? { unitId: { in: unitIds } } : {}) },
+    select: { id: true, unitId: true, sentAt: true },
+  });
+  let n = 0;
+  for (const p of pendentes) {
+    const feito = await prisma.utensilInventory.updateMany({ where: { id: p.id, status: 'PENDENTE' }, data: { status: 'APROVADO', approvedAt: p.sentAt ?? new Date() } });
+    if (feito.count === 0) continue;
+    n++;
+    await prisma.utensilInventoryEvent.create({ data: { inventoryId: p.id, kind: 'APROVADO', byName: 'SGO', note: NOTA_CONCLUIDO_SEM_AUDITORIA } });
+    await audit({ userId: null, unitId: p.unitId, action: 'UTENSIL_INV_AUTO_DONE', module: 'INVENTORY', entity: 'utensil_inventory', entityId: p.id, metadata: { motivo: 'auditoria desligada' } });
+  }
+  return n;
+}
+
 async function carregarParaAuditar(user: SessionUser, id: string): Promise<Carregado> {
   const inv = await prisma.utensilInventory.findUnique({ where: { id }, include: { items: true } });
   if (!inv) return { erro: { ok: false as const, reason: 'NOT_FOUND' as const } };

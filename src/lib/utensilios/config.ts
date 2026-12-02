@@ -8,9 +8,9 @@ import type { SessionUser } from '@/lib/auth/session';
  * Pedido do Daniel (20/11/2026): "de primeiro momento não será necessário
  * auditar". A chave nasce DESLIGADA: enviar já conclui o inventário e a
  * Supervisão só é avisada. Ligada, volta o fluxo de sempre (Pendente de
- * auditoria → aprovar ou devolver). O que já estava pendente quando a chave
- * foi desligada continua pendente e é aprovado à mão — nada é concluído
- * sozinho.
+ * auditoria → aprovar ou devolver). Desde a v1.240.0 (Daniel, 02/12/2026), o
+ * que estava pendente com a chave desligada é CONCLUÍDO sozinho
+ * (`concluirPendentesSemAuditoria` em inventario.ts).
  */
 const KEY = 'UTENSILS_AUDIT_REQUIRED';
 

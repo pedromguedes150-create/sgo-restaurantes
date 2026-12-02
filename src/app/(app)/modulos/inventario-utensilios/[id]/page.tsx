@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth/session';
-import { getInventario, responsaveisDaUnidade } from '@/lib/utensilios/inventario';
+import { concluirPendentesSemAuditoria, getInventario, responsaveisDaUnidade } from '@/lib/utensilios/inventario';
 import { EDITAVEL, PODE_AUDITAR, PODE_CONTAR, TOM_STATUS, contarDivergencias, diferenca, rotuloDaSituacao } from '@/lib/utensilios/regras';
 import { exigeAuditoria } from '@/lib/utensilios/config';
 import { LargeTitle } from '@/components/layout/page-chrome';
@@ -28,6 +28,8 @@ const fmt = (d: Date | null | undefined) => d ? d.toLocaleString('pt-BR', { time
  */
 export default async function InventarioUtensilioPage({ params, searchParams }: { params: { id: string }; searchParams: { imprimir?: string } }) {
   const user = (await getSessionUser())!;
+  /* v1.240.0 — auditoria desligada: pendente vira concluído antes de a tela decidir o que mostrar. */
+  await concluirPendentesSemAuditoria().catch(() => 0);
   const inv = await getInventario(user, params.id);
   if (!inv) notFound();
   const imprimir = searchParams.imprimir === '1';
