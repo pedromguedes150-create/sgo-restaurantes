@@ -9,6 +9,18 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.239.0 — 2026-12-02 (Ticket Médio: a tela abre no último mês importado)
+
+**Pedido do Daniel (02/12, prints):** em dezembro a tela do Ticket Médio abria vazia, porque a planilha de dezembro só é importada em janeiro.
+
+- A tela **Ticket Médio** agora abre no **último mês que já tem planilha importada** (hoje, novembro), com todos os gráficos. Um aviso no topo diz em que mês abriu e traz o link "Ver Dezembro/2026" para conferir o mês corrente.
+- Escolher o mês no seletor continua funcionando como antes.
+- O botão **Importar planilha** já abre no mês da próxima planilha: o seguinte, quando o mês mostrado está completo; o próprio mês, quando ainda falta unidade.
+
+⚠️ O **cartão do Dashboard** continua no mês corrente (decisão anterior do Pedro) — não foi alterado. ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.238.0 — 2026-12-02 (Metas: Apuração da bonificação — relatório executivo)
 
 **Pedido do Daniel (02/12):** os quadros por unidade e por gerente ficaram "feios e grandes"; ele precisa da nota da unidade **e** da nota de cada gerente (o erro de um não pode descontar do outro) e de um relatório executivo para fechar a bonificação e apresentar à diretoria.

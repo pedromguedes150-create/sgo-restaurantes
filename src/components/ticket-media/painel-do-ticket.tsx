@@ -30,8 +30,11 @@ export function PainelDoTicketClient({
   unitId,
   podeImportar,
   competencia,
+  importarEm,
   ultimaComDados = null,
 }: {
+  /** v1.239.0 — o mês em que o botão de importar abre (o seguinte, quando a tela abriu sozinha num mês já completo). */
+  importarEm?: Competencia;
   painel: PainelDoTicket;
   /** Só as participantes na competência — CD e lanchonete não aparecem aqui. */
   unidades: { id: string; name: string }[];
@@ -104,7 +107,7 @@ export function PainelDoTicketClient({
         />
         {podeImportar && (
           <Link
-            href={`/modulos/ticket-medio/importar?competencia=${competencia}`}
+            href={`/modulos/ticket-medio/importar?competencia=${importarEm ?? competencia}`}
             className="sgo-control inline-flex h-10 items-center gap-1.5 rounded-control bg-brand px-3 text-sm font-semibold text-on-brand hover:bg-brand-hover"
           >
             <Upload className="h-4 w-4" /> Importar planilha
