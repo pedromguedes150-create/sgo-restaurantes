@@ -9,6 +9,19 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.236.0 — 2026-12-02 (Metas: pontos obtidos e perdidos por unidade e por gerente)
+
+**Pedido do Daniel (02/12, print de Moreira):** a aba estava confusa — "52,7 de 90 pontos" ao lado de "49% da meta" sem dizer como um vira o outro; faltava a soma de pontos de cada unidade e o desempenho de cada gerente.
+
+- **A conta da unidade, por extenso**, no topo de "Composição da meta": Pontos possíveis · Pontos obtidos · Pontos perdidos · Aproveitamento · Descontos · Nota final, e a frase "90 possíveis − 37,3 perdidos = 52,7 obtidos (59%) − 10 de desconto = 49%". Os descontos aparecem nomeados (quem está sem folga).
+- **Pontos por unidade** (quem vê a rede): uma linha por unidade com possíveis, obtidos, perdidos, aproveitamento, descontos, nota final e onde mais perdeu; no rodapé, a **soma da rede**.
+- **Desempenho dos gerentes**: um gerente/coordenador por linha (por unidade), com os mesmos pontos, o desconto que é dele e a nota. Os da unidade escolhida vêm primeiro.
+- O **Excel** da tela ganhou os dois quadros.
+
+⚠️ Nenhuma regra de meta mudou: os pontos são a mesma conta da nota, só abertos. ⚠️ Em novembro a nota do gerente é a da unidade (com o desconto de folga só de quem está sem folga); de dezembro em diante é a nota individual por plantão, e os pontos do gerente podem diferir dos da unidade. ⚠️ Supervisor não entra no quadro de gerentes (regra de 03/11). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.235.0 — 2026-12-02 (Hora extra: a tela abre no mês atual e no anterior)
 
 **Relato do Daniel (02/12):** gerente lançando hora extra e ela "não aparecendo".
