@@ -6,7 +6,11 @@ import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
 import { getMetaBreakdown } from '@/lib/metas/query';
 import { getQuadroDePontos } from '@/lib/metas/pontos-dados';
-import { ResumoDePontos, PontosPorUnidade, DesempenhoDosGerentes } from '@/components/metas/pontos-da-meta';
+import { ResumoDePontos } from '@/components/metas/pontos-da-meta';
+import { getApuracao } from '@/lib/metas/apuracao-dados';
+import { lerValorCheio } from '@/lib/metas/apuracao';
+import { ApuracaoExecutiva } from '@/components/metas/apuracao-executiva';
+import { AutoPrint } from '@/components/shared/auto-print';
 import { getUnitMonthScore } from '@/lib/tasks/summary';
 import { getLateEntryPenaltyPct } from '@/lib/late-entry';
 import { LateEntryConfig } from '@/components/metas/late-entry-config';
@@ -17,7 +21,7 @@ import { Card, PanelHeader } from '@/components/sgo/panel';
 import { List, ListRow } from '@/components/ui/ds/list-row';
 import { ProgressBar } from '@/components/ui/ds/progress-bar';
 import { shortUnitName } from '@/lib/unit-name';
-import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity, Sigma, Users } from 'lucide-react';
+import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity, Award, Printer } from 'lucide-react';
 import { getUsoDoSgo } from '@/lib/metas/uso';
 import { UsoDoSgoView } from '@/components/metas/uso-do-sgo';
 import { comporMeta, resumirRanking } from '@/lib/metas/graficos';
@@ -36,7 +40,7 @@ function lastMonths(n: number): { value: string; label: string }[] {
   return out;
 }
 
-export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string } }) {
+export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string } }) {
   const user = (await getSessionUser())!;
   const podeVer = await permissaoDeRota(user.role);
   const months = lastMonths(12);
@@ -48,11 +52,56 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
 
   const isAdminView = user.seesAllUnits || user.role === 'SUPERVISOR';
   /* Aba "Uso do SGO" (v1.164.0): só para quem vê a rede (Admin/CEO/Supervisor). */
-  const aba = isAdminView && searchParams.aba === 'uso' ? 'uso' : 'metas';
+  const aba = isAdminView && searchParams.aba === 'uso' ? 'uso' : isAdminView && searchParams.aba === 'apuracao' ? 'apuracao' : 'metas';
   const tabs = isAdminView ? [
     { label: 'Metas', icon: <Target className="h-3.5 w-3.5" />, href: `/modulos/metas?month=${ym}${searchParams.unit ? `&unit=${searchParams.unit}` : ''}`, active: aba === 'metas', testId: 'aba-metas' },
+    { label: 'Apuração da bonificação', icon: <Award className="h-3.5 w-3.5" />, href: `/modulos/metas?aba=apuracao&month=${ym}`, active: aba === 'apuracao', testId: 'aba-apuracao' },
     { label: 'Uso do SGO', icon: <Activity className="h-3.5 w-3.5" />, href: `/modulos/metas?aba=uso&month=${ym}`, active: aba === 'uso', testId: 'aba-uso' },
   ] : undefined;
+  /* v1.238.0 — APURAÇÃO DA BONIFICAÇÃO: o relatório executivo (nota da unidade × nota individual do gerente). */
+  if (aba === 'apuracao') {
+    const valorCheio = lerValorCheio(searchParams.valor);
+    const apuracao = await getApuracao(user, ym, { base: searchParams.base, valorCheio });
+    const q = (p: Record<string, string | undefined>) => {
+      const sp = new URLSearchParams({ aba: 'apuracao', month: ym });
+      const tudo = { base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : undefined, valor: valorCheio != null ? String(valorCheio) : undefined, ...p };
+      for (const [k, v] of Object.entries(tudo)) if (v) sp.set(k, v);
+      return `/modulos/metas?${sp.toString()}`;
+    };
+    return (
+      <div className="space-y-4">
+        {searchParams.imprimir === '1' && <AutoPrint />}
+        <div className="print:hidden">
+          <LargeTitle
+            title="Metas e Performance"
+            subtitle={<>Mês {monthLabel}<span className="block"><FamilyTabs active="/modulos/metas" /></span></>}
+            tabs={tabs}
+            actions={<a href={q({ imprimir: '1' })} target="_blank" rel="noreferrer" className="sgo-btn" data-testid="pdf-da-apuracao"><Printer className="h-3.5 w-3.5" /> PDF para apresentação</a>}
+          />
+        </div>
+        <div className="sgo-filtros -mx-4 print:hidden" data-testid="filtros-da-apuracao">
+          <span className="sgo-label">Mês</span>
+          <UnitSelectNav className="w-48" units={months.map((m) => ({ id: m.value, name: m.label }))} selected={ym} paramName="month" />
+          {apuracao.temIndividual && (
+            <>
+              <span className="sgo-label ml-2">Bonificar pela</span>
+              <a href={q({ base: undefined })} className={`sgo-btn sgo-btn--sm${apuracao.base === 'INDIVIDUAL' ? ' sgo-btn--primary' : ''}`} data-testid="base-individual">Nota individual</a>
+              <a href={q({ base: 'unidade' })} className={`sgo-btn sgo-btn--sm${apuracao.base === 'UNIDADE' ? ' sgo-btn--primary' : ''}`} data-testid="base-unidade">Nota da unidade</a>
+            </>
+          )}
+          <form method="get" action="/modulos/metas" className="ml-2 flex items-center gap-2">
+            <input type="hidden" name="aba" value="apuracao" />
+            <input type="hidden" name="month" value={ym} />
+            {apuracao.base === 'UNIDADE' && apuracao.temIndividual && <input type="hidden" name="base" value="unidade" />}
+            <label className="sgo-label" htmlFor="valor-cheio">Bonificação com 100% (R$)</label>
+            <input id="valor-cheio" name="valor" inputMode="decimal" defaultValue={valorCheio != null ? String(valorCheio).replace('.', ',') : ''} placeholder="opcional" className="w-28 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink-900" />
+            <button type="submit" className="sgo-btn sgo-btn--sm">Calcular</button>
+          </form>
+        </div>
+        <ApuracaoExecutiva a={apuracao} mesLabel={monthLabel} />
+      </div>
+    );
+  }
   if (aba === 'uso') {
     const dados = await getUsoDoSgo(user, ym);
     return (
@@ -68,7 +117,7 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
   }
   /* v1.236.0 — o quadro de pontos: a meta de cada unidade do alcance aberta em pontos (a MESMA conta da nota) e,
      para quem vê a rede, o desempenho de cada gerente. O ranking sai daqui — é o mesmo scorePct, sem segunda passada. */
-  const quadro = await getQuadroDePontos(user, ym, { comGerentes: isAdminView });
+  const quadro = await getQuadroDePontos(user, ym, { comGerentes: false });
   const ranking = isAdminView ? quadro.unidades.map((u) => ({ unitId: u.unitId, name: u.unitName, scorePct: u.notaPct })) : [];
   const pontosDaSelecionada = selected ? quadro.unidades.find((u) => u.unitId === selected.id) : undefined;
   const breakdown = selected ? await getMetaBreakdown(selected.id, ym) : [];
@@ -135,18 +184,17 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
         </Card>
       )}
 
-      {isAdminView && quadro.unidades.length > 1 && (
-        <Card>
-          <PanelHeader title="Pontos por unidade" icon={<span className="sgo-panel__ic sgo-panel__ic--blue" aria-hidden><Sigma className="h-4 w-4" /></span>} count={quadro.unidades.length} />
-          <PontosPorUnidade linhas={quadro.unidades} soma={quadro.somaDasUnidades} selecionada={selected?.id} hrefDe={(id) => linkFor({ unit: id })} />
-        </Card>
-      )}
-
       {isAdminView && (
-        <Card>
-          <PanelHeader title="Desempenho dos gerentes" icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><Users className="h-4 w-4" /></span>} count={quadro.gerentes.length} />
-          <DesempenhoDosGerentes linhas={quadro.gerentes} modo={quadro.modo} selecionada={selected?.id} />
-        </Card>
+        <div className="print:hidden">
+          <List>
+            <ListRow
+              href={`/modulos/metas?aba=apuracao&month=${ym}`}
+              leading={<span className="sgo-ric sgo-ric--blue" aria-hidden><Award className="h-4 w-4" /></span>}
+              title="Apuração da bonificação"
+              subtitle="Nota de cada unidade e de cada gerente, lado a lado — relatório para a diretoria"
+            />
+          </List>
+        </div>
       )}
 
       {selected && score && (

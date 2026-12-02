@@ -77,7 +77,7 @@ describe('Pontos da meta', () => {
 
   it('a página e o Excel leem o MESMO quadro, e o ranking sai dele (sem segunda conta)', () => {
     const pagina = readFileSync('src/app/(app)/modulos/metas/page.tsx', 'utf8');
-    expect(pagina).toContain('getQuadroDePontos(user, ym, { comGerentes: isAdminView })');
+    expect(pagina).toContain('getQuadroDePontos(user, ym, { comGerentes: false })');
     expect(pagina).not.toContain('getMetaRanking');
     expect(readFileSync('src/app/api/metas/export/route.ts', 'utf8')).toContain("lines.push('Desempenho dos gerentes')");
     const dados = readFileSync('src/lib/metas/pontos-dados.ts', 'utf8');
