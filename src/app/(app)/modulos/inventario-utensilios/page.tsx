@@ -7,7 +7,7 @@ import { resolveUnitFilter } from '@/lib/scope/unit-filter';
 import { getSelectedUnitId } from '@/lib/scope/selected-unit';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
 import { permissaoDeRota } from '@/lib/permissions/links';
-import { contagensEnviadas, emAbertosDaUnidade, indicadoresDeAuditoria, listarInventarios, locaisUsadosNaUnidade } from '@/lib/utensilios/inventario';
+import { concluirPendentesSemAuditoria, contagensEnviadas, emAbertosDaUnidade, indicadoresDeAuditoria, listarInventarios, locaisUsadosNaUnidade } from '@/lib/utensilios/inventario';
 import { PODE_AUDITAR, PODE_CONTAR, ROTULO_STATUS, TOM_STATUS, chaveDoLocal, locaisDaUnidade, rotuloDaSituacao, type StatusInventario } from '@/lib/utensilios/regras';
 import { seriesPorLocal } from '@/lib/utensilios/evolucao';
 import { exigeAuditoria } from '@/lib/utensilios/config';
@@ -38,6 +38,8 @@ export default async function InventarioUtensiliosPage({ searchParams }: {
   const conta = PODE_CONTAR.has(user.role);
   const abaPedida = searchParams.aba;
   const comAuditoria = await exigeAuditoria();
+  /* v1.240.0 — auditoria desligada: o que ficou "Pendente de auditoria" é concluído sozinho. */
+  if (!comAuditoria) await concluirPendentesSemAuditoria().catch(() => 0);
   // Sem auditoria exigida (o padrão), a porta de entrada é a Contagem para todos.
   const aba = abaPedida === 'auditoria' && audita ? 'auditoria' : abaPedida === 'historico' ? 'historico' : abaPedida === 'evolucao' ? 'evolucao'
     : abaPedida === 'contagem' || !audita || !comAuditoria ? 'contagem' : 'auditoria';
