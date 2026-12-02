@@ -9,6 +9,19 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.237.0 — 2026-12-02 (Hora extra: o gerente lança só no dia)
+
+**Pedido do Daniel (02/12):** o gerente ainda via o calendário e lançava hora extra de dias antigos.
+
+- No lançamento de **hora extra**, o **gerente** não escolhe mais a data: ela vem fixa em **hoje**. De madrugada aparecem dois dias — hoje e o do turno que virou a noite.
+- O **servidor recusa** hora extra de outro dia lançada por gerente, com a mensagem "A hora extra é lançada no próprio dia trabalhado".
+- **Supervisão, Coordenação e Administrador** seguem escolhendo o dia — é a porta para lançar uma hora extra esquecida.
+- Vale nas duas telas: Pagamentos → Nova e Hora extra → Nova solicitação.
+
+⚠️ Até esta versão **não havia trava nenhuma** na hora extra (a de 23/11 era só do freelancer): nenhum lançamento de hora extra deixou de aparecer por causa dela. ⚠️ O aprovador continua podendo corrigir a data antes de aprovar. ⚠️ Hora extra já lançada com data antiga não muda. ⚠️ Não verificado no navegador.
+
+---
+
 ## v1.236.0 — 2026-12-02 (Metas: pontos obtidos e perdidos por unidade e por gerente)
 
 **Pedido do Daniel (02/12, print de Moreira):** a aba estava confusa — "52,7 de 90 pontos" ao lado de "49% da meta" sem dizer como um vira o outro; faltava a soma de pontos de cada unidade e o desempenho de cada gerente.

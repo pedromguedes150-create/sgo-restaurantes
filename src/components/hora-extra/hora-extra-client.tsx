@@ -69,7 +69,7 @@ export interface HoraExtraClientProps {
   motivosCatalogo: MotivoOpt[];
   semVinculo: PendenciaDeVinculo[];
   fechamento?: FechamentoUI;
-  form: { units: UnidadeOpt[]; collaboratorsByUnit: Record<string, ColaboradorOpt[]>; overtimeRatesByUnit: Record<string, number[]> };
+  form: { units: UnidadeOpt[]; collaboratorsByUnit: Record<string, ColaboradorOpt[]>; overtimeRatesByUnit: Record<string, number[]>; diaLivre?: boolean; diasDeHoje?: string[] };
   podeLancar: boolean;
   podeFechar: boolean;
   podeVincular: boolean;
@@ -165,6 +165,8 @@ export function HoraExtraClient(p: HoraExtraClientProps) {
             collaboratorsByUnit={p.form.collaboratorsByUnit}
             overtimeRatesByUnit={p.form.overtimeRatesByUnit}
             motivos={p.motivosCatalogo}
+            diaLivre={p.form.diaLivre}
+            diasDeHoje={p.form.diasDeHoje}
             onDone={() => { setNovaAberta(false); router.refresh(); }}
           />
         )}

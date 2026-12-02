@@ -44,6 +44,8 @@ export async function POST(req: Request) {
       attachmentPath: typeof b.attachmentPath === 'string' ? b.attachmentPath : undefined,
     },
     requestContext(req),
+    /* v1.237.0 — pela tela, o gerente só lança a hora extra de HOJE (a regra é da lib; a rota a liga). */
+    { heSoNoDia: true },
   );
 
   if (!result.ok) {
