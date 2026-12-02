@@ -39,3 +39,13 @@ export function diaDoFreelancerAceito(role: string, workDate: string, hojeCivil:
 }
 
 export const MENSAGEM_SO_NO_DIA = 'O freelancer é lançado no próprio dia do trabalho. Para lançar outro dia, peça à Supervisão ou ao Administrador.';
+
+/**
+ * HORA EXTRA SÓ NO DIA (v1.237.0 — pedido do Daniel, 02/12/2026): a mesma trava
+ * do freelancer. O GERENTE lança a hora extra de hoje (dia civil ou dia
+ * operacional da unidade — quem lança de madrugada o turno que virou a noite);
+ * Supervisão, Coordenação e Administrador seguem escolhendo o dia.
+ */
+export const podeLancarHoraExtraEmOutroDia = podeLancarFreelancerEmOutroDia;
+export const diaDaHoraExtraAceito = diaDoFreelancerAceito;
+export const MENSAGEM_HE_SO_NO_DIA = 'A hora extra é lançada no próprio dia trabalhado. Para lançar outro dia, peça à Supervisão, à Coordenação ou ao Administrador.';

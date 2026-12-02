@@ -29,8 +29,12 @@ export interface ColaboradorOpt { id: string; name: string; jobTitle: string | n
 export interface MotivoOpt { id: string; name: string }
 
 export function FormularioHoraExtra({
-  units, collaboratorsByUnit, overtimeRatesByUnit, motivos, unitId: unitIdControlado, onDone, compacto = false,
+  units, collaboratorsByUnit, overtimeRatesByUnit, motivos, unitId: unitIdControlado, onDone, compacto = false, diaLivre = true, diasDeHoje = [],
 }: {
+  /** v1.237.0 — o gerente não escolhe a data: a hora extra é a de hoje. Sem a lista de dias, o calendário segue livre. */
+  diaLivre?: boolean;
+  /** Os dias que valem como hoje: o civil e, de madrugada, o do turno que virou a noite. */
+  diasDeHoje?: string[];
   units: UnidadeOpt[];
   collaboratorsByUnit: Record<string, ColaboradorOpt[]>;
   overtimeRatesByUnit: Record<string, number[]>;
@@ -44,7 +48,8 @@ export function FormularioHoraExtra({
   const [unitIdLocal, setUnitIdLocal] = useState(unitIdControlado ?? units[0]?.id ?? '');
   const unitId = unitIdControlado ?? unitIdLocal;
   const [collaboratorId, setCollaboratorId] = useState('');
-  const [workDate, setWorkDate] = useState('');
+  const diaTravado = !diaLivre && diasDeHoje.length > 0;
+  const [workDate, setWorkDate] = useState(diaTravado ? diasDeHoje[0] : '');
   const [workStartTime, setWorkStartTime] = useState('');
   const [workEndTime, setWorkEndTime] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
@@ -108,7 +113,26 @@ export function FormularioHoraExtra({
         options={unitCollabs.map((c) => ({ value: c.id, label: c.name, hint: c.jobTitle ?? undefined }))}
         hint={unitCollabs.length ? 'Colaboradores do RH desta unidade.' : 'Sincronize a unidade em Pessoas → Colaboradores para a lista aparecer.'}
       />
-      <DatePicker label="Data" required value={workDate || null} onValueChange={(v) => setWorkDate(v ?? '')} />
+      {diaTravado ? (
+        <div data-testid="dia-da-hora-extra-fixo">
+          {diasDeHoje.length > 1 ? (
+            <DsSelect
+              label="Data"
+              value={workDate}
+              onValueChange={setWorkDate}
+              options={diasDeHoje.map((d, i) => ({ value: d, label: `${d.split('-').reverse().join('/')}${i === 0 ? ' (hoje)' : ' (turno que virou a noite)'}` }))}
+            />
+          ) : (
+            <>
+              <span className="sgo-label">Data</span>
+              <p className="mt-1.5 rounded-lg border bg-sunken px-3 py-2 text-sm font-semibold text-ink-900">{diasDeHoje[0].split('-').reverse().join('/')} (hoje)</p>
+            </>
+          )}
+          <p className="mt-1 text-xs text-ink-500">A hora extra é lançada no próprio dia. Para outro dia, peça à Supervisão, à Coordenação ou ao Administrador.</p>
+        </div>
+      ) : (
+        <DatePicker label="Data" required value={workDate || null} onValueChange={(v) => setWorkDate(v ?? '')} />
+      )}
       {workDate && competenciaDaHoraExtra(workDate) && (
         <p className="sgo-type-11 text-ink-500">
           Depois de aprovada, entra no Fechamento da competência <b>{rotuloDaCompetencia(competenciaDaHoraExtra(workDate)!)}</b> — o período da hora extra vai de 23 a 22.

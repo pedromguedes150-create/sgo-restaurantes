@@ -1,6 +1,6 @@
 import { currentOperationalDate } from '@/lib/date/operational';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
-import { diaDoFreelancerAceito, MENSAGEM_SO_NO_DIA } from './dia-do-freelancer';
+import { diaDoFreelancerAceito, diaDaHoraExtraAceito, MENSAGEM_HE_SO_NO_DIA, MENSAGEM_SO_NO_DIA } from './dia-do-freelancer';
 import { prisma } from '@/lib/db/prisma';
 import { assertUnitAccess, UnitScopeError } from '@/lib/scope/unit-scope';
 import { audit } from '@/lib/audit';
@@ -58,6 +58,8 @@ export async function createPaymentRequest(
   user: SessionUser,
   input: CreatePaymentInput,
   ctx: { ip?: string | null; userAgent?: string | null } = {},
+  /** v1.237.0 — `heSoNoDia`: o gerente só lança a hora extra de HOJE. Quem liga é a rota `/api/payments`. */
+  opts: { heSoNoDia?: boolean } = {},
 ): Promise<CreatePaymentResult> {
   try {
     assertUnitAccess(user, input.unitId);
@@ -126,6 +128,12 @@ export async function createPaymentRequest(
     collaboratorId = r.id;
     collaboratorName = r.name;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.workDate ?? '')) return { ok: false, reason: 'INVALID', detail: 'Informe a data da hora extra.' };
+    if (opts.heSoNoDia) {
+      /* v1.237.0 — só no DIA, como o freelancer: dia civil de Brasília ou dia operacional da unidade. */
+      const unidadeHe = await prisma.unit.findUnique({ where: { id: input.unitId }, select: { timezone: true, cutoffHour: true } });
+      const operacionalHe = unidadeHe ? currentOperationalDate({ timezone: unidadeHe.timezone, cutoffHour: unidadeHe.cutoffHour }) : hojeNaOperacao();
+      if (!diaDaHoraExtraAceito(user.role, input.workDate!, hojeNaOperacao(), operacionalHe)) return { ok: false, reason: 'INVALID', detail: MENSAGEM_HE_SO_NO_DIA };
+    }
     if (!horarioValido(input.workStartTime) || !horarioValido(input.workEndTime)) return { ok: false, reason: 'INVALID', detail: 'Informe hora início e hora fim.' };
     if (!(Number(input.hourlyRate) > 0) || !(await overtimeRateAllowed(input.unitId, Number(input.hourlyRate)))) {
       return { ok: false, reason: 'INVALID', detail: 'Escolha um valor/hora autorizado para esta unidade (Configurações → Valor da hora extra).' };

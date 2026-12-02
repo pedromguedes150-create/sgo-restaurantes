@@ -13,6 +13,9 @@ import { getQuadroDaCompetencia } from '@/lib/people/payouts-competencia';
 import { podeFecharPagamentoExtra } from '@/lib/people/pagamento-extra';
 import { competencias, paraTelaDoQuadro } from '@/lib/people/quadro-ui';
 import { HoraExtraClient } from '@/components/hora-extra/hora-extra-client';
+import { diasDeHoje, podeLancarHoraExtraEmOutroDia } from '@/lib/payments/dia-do-freelancer';
+import { currentOperationalDate } from '@/lib/date/operational';
+import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +69,7 @@ export default async function HoraExtraPage({ searchParams }: { searchParams: Re
         motivosCatalogo={motivosCatalogo}
         semVinculo={semVinculo}
         fechamento={quadro ? { quadro: paraTelaDoQuadro(quadro), competencia, meses } : undefined}
-        form={{ units: painel.unidades, collaboratorsByUnit, overtimeRatesByUnit }}
+        form={{ units: painel.unidades, collaboratorsByUnit, overtimeRatesByUnit, diaLivre: podeLancarHoraExtraEmOutroDia(user.role), diasDeHoje: diasDeHoje(hojeNaOperacao(), currentOperationalDate({ timezone: 'America/Sao_Paulo', cutoffHour: 4 })) }}
         podeLancar={podeLancar}
         podeFechar={podeFecharPagamentoExtra(user.role)}
         podeVincular={podeVincular}

@@ -1043,7 +1043,7 @@ function NewRequest({ diaLivre = false, diasDeHoje = [], units, freelancers, mis
 
       {type === 'OVERTIME' && (
         /* Um formulário só para Pagamentos e para a tela Hora extra (v1.142.0). */
-        <FormularioHoraExtra units={units} unitId={unitId} collaboratorsByUnit={collaboratorsByUnit} overtimeRatesByUnit={overtimeRatesByUnit} motivos={motivosHoraExtra} onDone={onDone} />
+        <FormularioHoraExtra diaLivre={diaLivre} diasDeHoje={diasDeHoje} units={units} unitId={unitId} collaboratorsByUnit={collaboratorsByUnit} overtimeRatesByUnit={overtimeRatesByUnit} motivos={motivosHoraExtra} onDone={onDone} />
       )}
 
       {type === 'MISC' && (
