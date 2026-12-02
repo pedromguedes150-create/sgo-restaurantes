@@ -64,17 +64,22 @@ export function UsoDoSgoView({ dados, mesLabel }: { dados: UsoDoSgo; mesLabel: s
       {/* v1.182.0 — PR B: dois blocos nomeados, só para análise. COLETIVO = o que vai para a meta (por unidade, herdado pelo gerente); INDIVIDUAL = o que cada pessoa fez, sem regra de desconto nova. */}
       <Card data-testid="bloco-coletivo">
         <PanelHeader title="Resultado coletivo — unidade por unidade" count={dados.unidades.length} icon={<span className="sgo-panel__ic sgo-panel__ic--blue" aria-hidden><Activity className="h-4 w-4" /></span>} />
+        <details className="group" data-testid="recolhe-unidades"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-brand print:hidden">Abrir a tabela completa (uma linha por unidade)</summary>
         <div className="overflow-x-auto p-2">
           <TabelaUnidades unidades={dados.unidades} ym={dados.yearMonth} pesos={dados.pesosDaMeta} />
         </div>
+        </details>
         <p className="px-4 pb-3 text-xs text-ink-500">Uso = média de checklists, desperdício e comandas (dias lançados ÷ dias decorridos, em Brasília, até ontem). Uma coluna por componente ATIVO da Configuração da Meta (peso entre parênteses), com o % da unidade naquele componente — a mesma conta de Metas; &quot;—&quot; = nada a medir no mês. Abertas = ainda no prazo; vencidas = prazo passou sem resolver (viram &quot;não feitas&quot; na virada do dia). &quot;Onde mais perde&quot; = o componente ativo com o pior % — toque na unidade para abrir a composição da meta.</p>
       </Card>
 
       <Card>
         <PanelHeader title="Meta por usuário — a nota da bonificação" count={dados.usuarios.filter((u) => u.meta).length} icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><Target className="h-4 w-4" /></span>} />
+        <p className="px-4 pt-3 text-sm text-ink-700" data-testid="atalho-apuracao">A nota de cada gerente ao lado da nota da unidade, em formato de apresentação, está em <a className="font-semibold text-brand" href={`/modulos/metas?aba=apuracao&month=${dados.yearMonth}`}>Apuração da bonificação</a>.</p>
+        <details className="group" data-testid="recolhe-meta-por-usuario"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-brand print:hidden">Abrir a tabela completa (componente a componente, por pessoa)</summary>
         <div className="overflow-x-auto p-2">
           <TabelaMetaPorUsuario usuarios={dados.usuarios} pesos={dados.pesosDaMeta} modo={dados.modoIndividual} />
         </div>
+        </details>
         <p className="px-4 pb-3 text-xs text-ink-500">
           Nota = Σ (peso × % alcançado) ÷ Σ pesos, menos os descontos — a mesma conta de Metas, com os mesmos pesos. O desconto de “gerente sem folga” só atinge quem está sem folga cadastrada no mês (na nota da unidade ele segue valendo).
           {dados.modoIndividual === 'DESLIGADA' && <> A nota é da UNIDADE: gerentes da mesma unidade têm a mesma nota, e quem cuida de mais de uma recebe a média.</>}
@@ -94,9 +99,11 @@ export function UsoDoSgoView({ dados, mesLabel }: { dados: UsoDoSgo; mesLabel: s
 
       <Card data-testid="bloco-individual">
         <PanelHeader title="Responsabilidade individual — usuário por usuário" count={dados.usuarios.length} icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><Users className="h-4 w-4" /></span>} />
+        <details className="group" data-testid="recolhe-usuarios"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-brand print:hidden">Abrir a tabela completa (acessos, ações e tarefas por pessoa)</summary>
         <div className="overflow-x-auto p-2">
           <TabelaUsuarios usuarios={dados.usuarios} />
         </div>
+        </details>
         <p className="px-4 pb-3 text-xs text-ink-500">Só para análise gerencial — nada aqui desconta da nota. Acessos e ações dizem que a pessoa ENTROU; tarefas, pontualidade e pendências dizem se CUMPRIU. Pontualidade = no prazo ÷ (no prazo + fora) do que a própria pessoa concluiu. Pendentes, vencidas e não feitas são das unidades que a pessoa cuida (o SGO não sabe quem estava de plantão). Gerentes, coordenadores e supervisores das unidades do seu alcance.</p>
       </Card>
     </div>

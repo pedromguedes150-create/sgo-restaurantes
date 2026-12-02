@@ -9,6 +9,26 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.238.0 — 2026-12-02 (Metas: Apuração da bonificação — relatório executivo)
+
+**Pedido do Daniel (02/12):** os quadros por unidade e por gerente ficaram "feios e grandes"; ele precisa da nota da unidade **e** da nota de cada gerente (o erro de um não pode descontar do outro) e de um relatório executivo para fechar a bonificação e apresentar à diretoria.
+
+Nova aba **Performance → Metas → Apuração da bonificação**:
+
+- **Capa** com os números do mês: nota média das unidades, nota média dos gerentes, quantos bateram a meta de 80%, pontos da rede e, se o valor for informado, a bonificação apurada.
+- **Leitura executiva** em frases e **onde a rede ganha e perde pontos**, componente a componente.
+- **Bonificação por gerente**: um gerente por linha, do melhor para o pior, com a nota da unidade, a nota individual, a diferença entre as duas e onde ele mais perdeu.
+- **Unidade por unidade**, em cartões: nota, pontos, componentes em barras e os gerentes dela.
+- **Bonificar pela nota individual ou pela nota da unidade**: o relatório mostra as duas e você escolhe qual vale.
+- **Bonificação com 100% (R$)**, opcional: informe o valor cheio e cada gerente sai com valor × nota.
+- **PDF para apresentação**.
+
+Também: na aba **Metas** saíram as duas tabelas largas (pontos por unidade e desempenho dos gerentes) — o resumo de pontos da unidade ficou; na aba **Uso do SGO**, as três tabelas largas abrem recolhidas.
+
+⚠️ Nenhuma regra de meta mudou e nada é gravado: o relatório compõe a nota da unidade (a de Metas) e a nota individual por plantão que já existia. ⚠️ Em novembro a regra em vigor paga pela nota da **unidade** e trata a individual como simulação; o relatório abre na individual porque foi o pedido, e a escolha fica à vista — a decisão de qual vale para novembro é da diretoria. ⚠️ A nota individual depende da Escala de gerentes preenchida: quem está sem horário é tratado como de plantão todos os dias (o relatório nomeia). ⚠️ O valor em reais é proporcional (valor × nota), sem piso nem teto. ⚠️ Visto no navegador só com dados de exemplo; os dados reais não foram conferidos.
+
+---
+
 ## v1.237.0 — 2026-12-02 (Hora extra: o gerente lança só no dia)
 
 **Pedido do Daniel (02/12):** o gerente ainda via o calendário e lançava hora extra de dias antigos.
