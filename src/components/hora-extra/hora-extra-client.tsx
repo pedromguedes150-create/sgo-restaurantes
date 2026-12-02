@@ -22,7 +22,7 @@ import { shortUnitName } from '@/lib/unit-name';
 import { textoHoras } from '@/lib/overtime/calculo';
 import { competenciaDaHoraExtra, rotuloDaCompetencia } from '@/lib/people/pagamento-extra-calculo';
 import {
-  FILTRO_OUTRO, MOTIVO_OUTRO, PERIODOS_HE, STATUS_HE, STATUS_TEXTO, cpfBr, dataBr, ordenarHE, queryDoFiltroHE,
+  FILTRO_OUTRO, MOTIVO_OUTRO, PERIODO_PADRAO_HE, PERIODOS_HE, STATUS_HE, STATUS_TEXTO, cpfBr, dataBr, ordenarHE, queryDoFiltroHE,
   type FatiaDeMotivo, type FatiaDeStatus, type FiltroHE, type HoraExtra, type MesDaEvolucao, type OrdemHE, type Periodo, type ResumoHE,
 } from '@/lib/hora-extra/calculo';
 import { FormularioHoraExtra, type ColaboradorOpt, type MotivoOpt, type UnidadeOpt } from '@/components/payments/formulario-hora-extra';
@@ -192,11 +192,11 @@ function Filtros({ filtro, periodo, unidades, motivos, onChange }: {
   filtro: FiltroHE; periodo: Periodo; unidades: { id: string; name: string }[]; motivos: MotivoOpt[]; onChange: (patch: Partial<FiltroHE>) => void;
 }) {
   const [q, setQ] = useState(filtro.q);
-  const ativos = [filtro.unitId, filtro.status !== 'TODOS', filtro.motivo, filtro.q, filtro.periodo !== 'mes'].filter(Boolean).length;
+  const ativos = [filtro.unitId, filtro.status !== 'TODOS', filtro.motivo, filtro.q, filtro.periodo !== PERIODO_PADRAO_HE].filter(Boolean).length;
   return (
     <FilterBar
       active={ativos}
-      onClear={ativos ? () => { setQ(''); onChange({ periodo: 'mes', de: undefined, ate: undefined, unitId: undefined, status: 'TODOS', motivo: '', q: '' }); } : undefined}
+      onClear={ativos ? () => { setQ(''); onChange({ periodo: PERIODO_PADRAO_HE, de: undefined, ate: undefined, unitId: undefined, status: 'TODOS', motivo: '', q: '' }); } : undefined}
       result={<>Período: <b>{periodo.rotulo}</b></>}
       search={<SearchField label="Buscar" inputSize="sm" placeholder="Colaborador, matrícula, motivo…" value={q} onValueChange={setQ} onKeyDown={(e) => { if (e.key === 'Enter') onChange({ q }); }} onBlur={() => { if (q !== filtro.q) onChange({ q }); }} />}
     >

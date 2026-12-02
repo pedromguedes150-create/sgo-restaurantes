@@ -23,6 +23,12 @@ const he = (over: Partial<HoraExtra> = {}): HoraExtra => ({
 describe('período', () => {
   it('"Mês atual" vai do dia 1 ao ÚLTIMO dia do mês; "3 meses" começa no dia 1 de dois meses atrás', () => {
     expect(resolverPeriodoHE({ periodo: 'mes' }, '2026-10-02')).toMatchObject({ de: '2026-10-01', ate: '2026-10-31' });
+    /* v1.235.0 — a tela abre no mês atual + o anterior: a HE de 30/11 lançada em 01/12 aparece. */
+    expect(resolverPeriodoHE({ periodo: '2m' }, '2026-12-02')).toMatchObject({ de: '2026-11-01', ate: '2026-12-31' });
+    expect(resolverPeriodoHE({ periodo: '2m' }, '2027-01-05')).toMatchObject({ de: '2026-12-01', ate: '2027-01-31' });
+    expect(lerFiltroHE(new URLSearchParams('')).periodo).toBe('2m');
+    expect(queryDoFiltroHE({ periodo: '2m' })).toBe('');
+    expect(queryDoFiltroHE({ periodo: 'mes' })).toBe('periodo=mes');
     expect(resolverPeriodoHE({ periodo: '3m' }, '2026-10-02')).toMatchObject({ de: '2026-08-01', ate: '2026-10-31' });
     expect(resolverPeriodoHE({ periodo: '6m' }, '2026-02-10')).toMatchObject({ de: '2025-09-01', ate: '2026-02-28' });
     expect(resolverPeriodoHE({ periodo: 'ano' }, '2026-10-02')).toMatchObject({ de: '2026-01-01', ate: '2026-12-31' });
@@ -38,8 +44,8 @@ describe('período', () => {
     const q = queryDoFiltroHE({ aba: 'solicitacoes', periodo: 'personalizado', de: '2026-09-01', ate: '2026-09-30', unitId: 'u1', status: 'PAID', motivo: 'outro', q: 'vera' });
     const f = lerFiltroHE(new URLSearchParams(q));
     expect(f).toEqual({ aba: 'solicitacoes', periodo: 'personalizado', de: '2026-09-01', ate: '2026-09-30', unitId: 'u1', status: 'PAID', motivo: 'outro', q: 'vera', mes: undefined });
-    expect(lerFiltroHE(new URLSearchParams('periodo=x&status=y&aba=z')).periodo).toBe('mes');
-    expect(queryDoFiltroHE({ periodo: 'mes', status: 'TODOS', motivo: '', q: '' })).toBe('');
+    expect(lerFiltroHE(new URLSearchParams('periodo=x&status=y&aba=z')).periodo).toBe('2m');
+    expect(queryDoFiltroHE({ periodo: '2m', status: 'TODOS', motivo: '', q: '' })).toBe('');
   });
 });
 

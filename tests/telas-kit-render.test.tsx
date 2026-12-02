@@ -135,7 +135,7 @@ const he = (over: Partial<HoraExtra> = {}): HoraExtra => ({
 });
 const hes = [he(), he({ id: 'h2', status: 'PENDING', valor: 30 })];
 const props = (over: Partial<HoraExtraClientProps> = {}): HoraExtraClientProps => ({
-  filtro: { aba: 'dashboard', periodo: 'mes', status: 'TODOS', motivo: '', q: '' },
+  filtro: { aba: 'dashboard', periodo: '2m', status: 'TODOS', motivo: '', q: '' },
   periodo: { de: '2026-09-01', ate: '2026-09-30', rotulo: 'setembro de 2026' },
   hes, resumo: resumirHE(hes), motivos: porMotivo(hes), status: porStatus(hes), evolucao: evolucaoMensal(hes, ['2026-09']),
   unidades: [{ id: 'u1', name: 'Beija Flor Centro' }], motivosCatalogo: [{ id: 'm1', name: 'Escala incompleta' }], semVinculo: [],
@@ -167,7 +167,7 @@ describe('Hora extra no kit', () => {
   });
 
   it('solicitações: tabela densa do kit, selo por status e NENHUM aprovar/reprovar', () => {
-    const h = semSeparadores(renderToString(<HoraExtraClient {...props({ filtro: { aba: 'solicitacoes', periodo: 'mes', status: 'TODOS', motivo: '', q: '' } })} />));
+    const h = semSeparadores(renderToString(<HoraExtraClient {...props({ filtro: { aba: 'solicitacoes', periodo: '2m', status: 'TODOS', motivo: '', q: '' } })} />));
     expect(h).toContain('<table class="sgo-tbl">');
     expect(h).toContain('sgo-tag sgo-tag--green">Paga<');
     expect(h).toContain('sgo-tag sgo-tag--amber">Pendente<');

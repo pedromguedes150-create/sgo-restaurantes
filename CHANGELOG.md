@@ -9,6 +9,16 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.235.0 — 2026-12-02 (Hora extra: a tela abre no mês atual e no anterior)
+
+**Relato do Daniel (02/12):** gerente lançando hora extra e ela "não aparecendo".
+
+A tela **Hora extra** (Painel e Solicitações) conta pelo **dia trabalhado** e abria só no mês atual. No começo de cada mês, a hora extra trabalhada no fim do mês anterior e lançada no dia 1º ou 2 ficava fora da lista. Agora a tela abre em **"Mês atual e anterior"**; "Só o mês atual" continua no filtro de período, e o Excel sai com o mesmo recorte da tela.
+
+⚠️ Não confirmado no banco de produção se era este o caso do gerente: a lista **Pagamentos → Minhas solicitações** não tem filtro de período e mostra tudo o que foi gravado. ⚠️ O Painel também passa a abrir com os dois meses somados. ⚠️ Não verificado no navegador.
+
+---
+
 ## v1.234.0 — 2026-11-30 (Meta: a Escala de gerentes vira componente com peso)
 
 **Pedido do Daniel (30/11):** "transforma a escala de gerentes em componente com peso pelo que eu definir".
