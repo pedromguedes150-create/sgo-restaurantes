@@ -8,7 +8,9 @@ import { getMetaBreakdown } from '@/lib/metas/query';
 import { getQuadroDePontos } from '@/lib/metas/pontos-dados';
 import { ResumoDePontos } from '@/components/metas/pontos-da-meta';
 import { getApuracao } from '@/lib/metas/apuracao-dados';
-import { lerValorCheio } from '@/lib/metas/apuracao';
+import { aplicarAjustes, escreverAjustes, lerAjustes, lerRecolhidos, lerValorCheio } from '@/lib/metas/apuracao';
+import { AjustarValores } from '@/components/metas/ajustar-valores';
+import { RecolherNaApuracao } from '@/components/metas/recolher-na-apuracao';
 import { ApuracaoExecutiva } from '@/components/metas/apuracao-executiva';
 import { AutoPrint } from '@/components/shared/auto-print';
 import { getUnitMonthScore } from '@/lib/tasks/summary';
@@ -40,7 +42,7 @@ function lastMonths(n: number): { value: string; label: string }[] {
   return out;
 }
 
-export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string } }) {
+export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string; foraU?: string; foraG?: string; aj?: string } }) {
   const user = (await getSessionUser())!;
   const podeVer = await permissaoDeRota(user.role);
   const months = lastMonths(12);
@@ -61,10 +63,17 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
   /* v1.238.0 — APURAÇÃO DA BONIFICAÇÃO: o relatório executivo (nota da unidade × nota individual do gerente). */
   if (aba === 'apuracao') {
     const valorCheio = lerValorCheio(searchParams.valor);
-    const apuracao = await getApuracao(user, ym, { base: searchParams.base, valorCheio });
+    /* v1.241.0 — unidades e gerentes recolhidos (na URL): saem do relatório e de todos os números. */
+    const calculada = await getApuracao(user, ym, { base: searchParams.base, valorCheio, foraUnidades: lerRecolhidos(searchParams.foraU), foraGerentes: lerRecolhidos(searchParams.foraG) });
+    /* v1.241.0 — valor final ajustado à mão por gerente (na URL): o do sistema vira proposta. */
+    const apuracao = aplicarAjustes(calculada, lerAjustes(searchParams.aj));
+    const aj = escreverAjustes(new Map(apuracao.gerentes.filter((g) => g.ajustado).map((g) => [g.userId, g.bonus ?? 0])));
+    const foraU = apuracao.fora.unidades.map((u) => u.id).join(',');
+    const foraG = apuracao.fora.gerentes.map((g) => g.id).join(',');
+    const haRecolhidos = foraU !== '' || foraG !== '';
     const q = (p: Record<string, string | undefined>) => {
       const sp = new URLSearchParams({ aba: 'apuracao', month: ym });
-      const tudo = { base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : undefined, valor: valorCheio != null ? String(valorCheio) : undefined, ...p };
+      const tudo = { base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : undefined, valor: valorCheio != null ? String(valorCheio) : undefined, foraU: foraU || undefined, foraG: foraG || undefined, aj: aj || undefined, ...p };
       for (const [k, v] of Object.entries(tudo)) if (v) sp.set(k, v);
       return `/modulos/metas?${sp.toString()}`;
     };
@@ -93,11 +102,46 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             <input type="hidden" name="aba" value="apuracao" />
             <input type="hidden" name="month" value={ym} />
             {apuracao.base === 'UNIDADE' && apuracao.temIndividual && <input type="hidden" name="base" value="unidade" />}
+            {foraU && <input type="hidden" name="foraU" value={foraU} />}
+            {foraG && <input type="hidden" name="foraG" value={foraG} />}
+            {aj && <input type="hidden" name="aj" value={aj} />}
             <label className="sgo-label" htmlFor="valor-cheio">Bonificação com 100% (R$)</label>
             <input id="valor-cheio" name="valor" inputMode="decimal" defaultValue={valorCheio != null ? String(valorCheio).replace('.', ',') : ''} placeholder="opcional" className="w-28 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink-900" />
             <button type="submit" className="sgo-btn sgo-btn--sm">Calcular</button>
           </form>
         </div>
+        <RecolherNaApuracao
+          key={`${foraU}|${foraG}`}
+          unidades={apuracao.opcoes.unidades.map((u) => ({ value: u.id, label: u.name }))}
+          gerentes={apuracao.opcoes.gerentes.map((g) => ({ value: g.id, label: g.unidades.length ? `${g.name} · ${g.unidades.join(', ')}` : g.name }))}
+          foraUnidades={apuracao.fora.unidades.map((u) => u.id)}
+          foraGerentes={apuracao.fora.gerentes.map((g) => g.id)}
+        />
+        {valorCheio != null && apuracao.gerentes.length > 0 && (
+          <AjustarValores
+            key={`${aj}|${valorCheio}|${apuracao.base}|${foraU}|${foraG}`}
+            linhas={apuracao.gerentes.map((g) => ({
+              userId: g.userId, name: g.name, unidades: g.unidades.map((u) => shortUnitName(u.unitName)).join(', '), notaPct: g.notaPct,
+              calculado: g.bonusCalculado ?? g.bonus ?? 0, ajustado: g.ajustado ? g.bonus : null,
+            }))}
+          />
+        )}
+        {(apuracao.resumo.ajustes ?? 0) > 0 && (
+          <div className="sgo-panel sgo-panel--solid p-4 sgo-type-13 text-ink-700" data-testid="valores-ajustados">
+            <span className="font-semibold text-ink-900">Valores ajustados à mão: </span>
+            {apuracao.gerentes.filter((g) => g.ajustado).map((g) => g.name).join(', ')}. O valor proposto pelo sistema aparece ao lado de cada um.
+          </div>
+        )}
+        {haRecolhidos && (
+          <div className="sgo-panel sgo-panel--solid p-4 sgo-type-13 text-ink-700" data-testid="fora-da-apuracao">
+            <span className="font-semibold text-ink-900">Fora desta apuração: </span>
+            {[
+              apuracao.fora.unidades.length ? `${apuracao.fora.unidades.length === 1 ? 'unidade' : 'unidades'} ${apuracao.fora.unidades.map((u) => u.name).join(', ')}` : '',
+              apuracao.fora.gerentes.length ? `${apuracao.fora.gerentes.length === 1 ? 'gerente' : 'gerentes'} ${apuracao.fora.gerentes.map((g) => g.name).join(', ')}` : '',
+            ].filter(Boolean).join(' · ')}
+            . Médias, pontos e bonificação abaixo consideram só quem ficou.
+          </div>
+        )}
         <ApuracaoExecutiva a={apuracao} mesLabel={monthLabel} />
       </div>
     );

@@ -8,7 +8,9 @@ import { metaDaUnidade, metaDaUnidadeDoUsuario, metaIndividualDaUnidade } from '
 import { modoDaNotaIndividual } from '@/lib/metas/nota-individual';
 import { fatosDaUnidade } from '@/lib/metas/nota-individual-dados';
 import { PERFIS_DA_BONIFICACAO } from '@/lib/metas/uso';
-import { montarApuracao, type Apuracao, type BaseDaBonificacao, type GerenteBruto } from '@/lib/metas/apuracao';
+import { montarApuracao, recortarApuracao, type Apuracao, type BaseDaBonificacao, type GerenteBruto, type RecorteDaApuracao } from '@/lib/metas/apuracao';
+
+export type ApuracaoComRecorte = Apuracao & Pick<RecorteDaApuracao, 'opcoes' | 'fora'>;
 
 /**
  * APURAÇÃO DA BONIFICAÇÃO — leitura no servidor (v1.238.0). Por unidade do
@@ -16,7 +18,7 @@ import { montarApuracao, type Apuracao, type BaseDaBonificacao, type GerenteBrut
  * (herdada da unidade e individual por plantão). Escopo por unidade no where.
  * Só leitura: nada é gravado e nenhuma regra de meta muda.
  */
-export async function getApuracao(user: SessionUser, yearMonth: string, opts: { base?: string | null; valorCheio?: number | null }): Promise<Apuracao> {
+export async function getApuracao(user: SessionUser, yearMonth: string, opts: { base?: string | null; valorCheio?: number | null; foraUnidades?: string[]; foraGerentes?: string[] }): Promise<ApuracaoComRecorte> {
   const modo = modoDaNotaIndividual(yearMonth);
   const medeIndividual = modo !== 'DESLIGADA';
   const units = await prisma.unit.findMany({ where: { active: true, ...unitScopeWhere(user, 'id') }, orderBy: { name: 'asc' }, select: { id: true, name: true } });
@@ -44,7 +46,9 @@ export async function getApuracao(user: SessionUser, yearMonth: string, opts: { 
     }];
   });
 
-  const temIndividual = brutos.some((g) => g.individual);
+  /* v1.241.0 — o que foi recolhido sai ANTES da conta: médias, pontos e bonificação são só de quem ficou. */
+  const r = recortarApuracao(metas.map((m) => m.meta), brutos, { unidades: opts.foraUnidades ?? [], gerentes: opts.foraGerentes ?? [] });
+  const temIndividual = r.brutos.some((g) => g.individual);
   const base: BaseDaBonificacao = !temIndividual || opts.base === 'unidade' ? 'UNIDADE' : 'INDIVIDUAL';
-  return montarApuracao(metas.map((m) => m.meta), brutos, { base, modo, valorCheio: opts.valorCheio });
+  return { ...montarApuracao(r.metas, r.brutos, { base, modo, valorCheio: opts.valorCheio }), opcoes: r.opcoes, fora: r.fora };
 }

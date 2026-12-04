@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { metaDaUnidade, metaDaUnidadeDoUsuario } from '@/lib/metas/meta-por-usuario';
-import { lerBase, lerValorCheio, montarApuracao, type GerenteBruto } from '@/lib/metas/apuracao';
+import { aplicarAjustes, escreverAjustes, lerAjustes, lerBase, lerRecolhidos, lerValorCheio, montarApuracao, recortarApuracao, type GerenteBruto } from '@/lib/metas/apuracao';
 import type { ComponenteDaMeta } from '@/lib/metas/pontuacao';
 import { ApuracaoExecutiva } from '@/components/metas/apuracao-executiva';
 
@@ -101,5 +101,99 @@ describe('Apuração da bonificação', () => {
     /* As tabelas largas do Uso do SGO ficam recolhidas. */
     const uso = readFileSync('src/components/metas/uso-do-sgo.tsx', 'utf8');
     for (const id of ['recolhe-unidades', 'recolhe-meta-por-usuario', 'recolhe-usuarios']) expect(uso).toContain(`data-testid="${id}"`);
+  });
+});
+
+/** v1.241.0 — pedido do Daniel (04/12/2026): recolher unidades e gerentes que não serão validados. */
+describe('Apuração: recolher unidades e gerentes', () => {
+  it('unidade recolhida sai com os gerentes dela; quem cuida de outra segue pela outra', () => {
+    const r = recortarApuracao([centro, orla], brutos, { unidades: ['u1'], gerentes: [] });
+    expect(r.metas.map((m) => m.unitId)).toEqual(['u2']);
+    expect(r.brutos.map((g) => `${g.userId}@${g.unitId}`)).toEqual(['caio@u2']);
+    expect(r.fora.unidades).toEqual([{ id: 'u1', name: 'Centro' }]);
+    const a = montarApuracao(r.metas, r.brutos, { base: 'INDIVIDUAL', modo: 'OFICIAL', valorCheio: 1000 });
+    expect(a.unidades.map((u) => u.unitName)).toEqual(['Orla']);
+    expect(a.gerentes.map((g) => g.name)).toEqual(['Caio']);
+    expect(a.resumo.bonusCheio).toBe(1000);
+  });
+
+  it('gerente recolhido sai de todas as unidades e do total da bonificação', () => {
+    const todos = montarApuracao([centro, orla], brutos, { base: 'INDIVIDUAL', modo: 'OFICIAL', valorCheio: 1000 });
+    const r = recortarApuracao([centro, orla], brutos, { unidades: [], gerentes: ['caio'] });
+    const a = montarApuracao(r.metas, r.brutos, { base: 'INDIVIDUAL', modo: 'OFICIAL', valorCheio: 1000 });
+    expect(a.gerentes.map((g) => g.name).sort()).toEqual(['Ana', 'Bia']);
+    expect(a.unidades).toHaveLength(2);
+    expect(a.unidades.flatMap((u) => u.gerentes.map((g) => g.name))).not.toContain('Caio');
+    expect(a.resumo.bonusCheio).toBe(2000);
+    expect(todos.resumo.bonusCheio).toBe(3000);
+  });
+
+  it('os seletores oferecem todos, mesmo os recolhidos; id desconhecido é ignorado', () => {
+    const r = recortarApuracao([centro, orla], brutos, { unidades: ['u1', 'nao-existe'], gerentes: ['ana', 'fulano'] });
+    expect(r.opcoes.unidades.map((u) => u.id)).toEqual(['u1', 'u2']);
+    expect(r.opcoes.gerentes.map((g) => g.id)).toEqual(['ana', 'bia', 'caio']);
+    expect(r.opcoes.gerentes.find((g) => g.id === 'caio')!.unidades).toEqual(['Centro', 'Orla']);
+    expect(r.fora.unidades.map((u) => u.id)).toEqual(['u1']);
+    expect(r.fora.gerentes.map((g) => g.id)).toEqual(['ana']);
+  });
+
+  it('lê os ids da URL sem vazios, repetidos nem lixo', () => {
+    expect(lerRecolhidos('a1,b2,,a1, c3 ')).toEqual(['a1', 'b2', 'c3']);
+    expect(lerRecolhidos(undefined)).toEqual([]);
+    expect(lerRecolhidos('<script>,ok')).toEqual(['ok']);
+  });
+
+  it('a página passa os recolhidos adiante e o PDF e o cálculo do valor os mantêm', () => {
+    const pagina = readFileSync('src/app/(app)/modulos/metas/page.tsx', 'utf8');
+    expect(pagina).toContain('foraUnidades: lerRecolhidos(searchParams.foraU)');
+    expect(pagina).toContain('name="foraU"');
+    expect(pagina).toContain('data-testid="fora-da-apuracao"');
+    expect(readFileSync('src/lib/metas/apuracao-dados.ts', 'utf8')).toContain('recortarApuracao(');
+  });
+});
+
+/** v1.241.0 — pedido do Daniel (04/12/2026): mudar o valor de um gerente sem perder a proposta do sistema. */
+describe('Apuração: ajuste manual do valor', () => {
+  const a = montarApuracao([centro, orla], brutos, { base: 'INDIVIDUAL', modo: 'OFICIAL', valorCheio: 1000 });
+  const ana = a.gerentes.find((g) => g.userId === 'ana')!;
+
+  it('troca só o valor final daquele gerente; a nota fica e o total é refeito', () => {
+    const b = aplicarAjustes(a, new Map([['ana', 500]]));
+    const anaB = b.gerentes.find((g) => g.userId === 'ana')!;
+    expect(anaB.bonus).toBe(500);
+    expect(anaB.bonusCalculado).toBe(ana.bonus);
+    expect(anaB.ajustado).toBe(true);
+    expect(anaB.notaPct).toBe(ana.notaPct);
+    expect(b.resumo.ajustes).toBe(1);
+    expect(b.resumo.bonusTotal).toBe(Math.round((a.resumo.bonusTotal! - ana.bonus! + 500) * 100) / 100);
+    expect(b.gerentes.find((g) => g.userId === 'bia')!.ajustado).toBeUndefined();
+    const html = renderToString(<ApuracaoExecutiva a={b} mesLabel="Dezembro/2026" />).split('<!-- -->').join('');
+    expect(html).toContain('data-testid="bonus-ajustado"');
+    expect(html).toContain('1 ajustado(s) à mão');
+  });
+
+  it('ajuste igual ao calculado, de gerente desconhecido ou sem valor cheio não muda nada', () => {
+    expect(aplicarAjustes(a, new Map([['ana', ana.bonus!], ['fulano', 10]]))).toBe(a);
+    const sem = montarApuracao([centro, orla], brutos, { base: 'INDIVIDUAL', modo: 'OFICIAL' });
+    expect(aplicarAjustes(sem, new Map([['ana', 500]]))).toBe(sem);
+  });
+
+  it('zero é um ajuste válido (o gerente não recebe)', () => {
+    const b = aplicarAjustes(a, new Map([['bia', 0]]));
+    expect(b.gerentes.find((g) => g.userId === 'bia')!.bonus).toBe(0);
+  });
+
+  it('lê e escreve os ajustes da URL, ignorando lixo', () => {
+    const m = lerAjustes('ana:500;bia:412.5;x:abc;:9;caio:-3;<b>:1');
+    expect([...m.entries()]).toEqual([['ana', 500], ['bia', 412.5]]);
+    expect(escreverAjustes(m)).toBe('ana:500;bia:412.5');
+    expect(lerAjustes(undefined).size).toBe(0);
+  });
+
+  it('a página aplica os ajustes e os carrega no PDF e no cálculo', () => {
+    const pagina = readFileSync('src/app/(app)/modulos/metas/page.tsx', 'utf8');
+    expect(pagina).toContain('aplicarAjustes(calculada, lerAjustes(searchParams.aj))');
+    expect(pagina).toContain('name="aj"');
+    expect(pagina).toContain('data-testid="valores-ajustados"');
   });
 });

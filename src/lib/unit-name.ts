@@ -21,6 +21,9 @@ function titleCasePtBr(s: string): string {
     .join(' ');
 }
 
+/** O que sobra é só o porte/tipo da empresa (ME, EPP, EIRELI, S/A), não um nome de loja. */
+const SO_PORTE = /^[-\s]*(ME|EPP|MEI|EIRELI|S\/?A)\.?$/i;
+
 export function shortUnitName(name: string | null | undefined): string {
   if (!name) return '';
   const paren = name.match(/\(([^)]+)\)/);
@@ -29,7 +32,8 @@ export function shortUnitName(name: string | null | undefined): string {
     s = paren[1];
   } else {
     s = name.replace(/COMERCIAL\s+LINS\s*[&E]\s*GUEDES\s+LTDA/i, '').trim();
-    if (!s) s = name;
+    /* v1.241.0 — "COMERCIAL LINS E GUEDES LTDA ME" sobrava só "ME" (o porte da empresa): sem nome de loja, a unidade é a própria Lins e Guedes. */
+    if (!s || SO_PORTE.test(s)) s = SO_PORTE.test(s) ? 'LINS E GUEDES' : name;
   }
   return titleCasePtBr(s);
 }
