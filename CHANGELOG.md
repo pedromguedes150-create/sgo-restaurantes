@@ -9,6 +9,14 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.242.0 — 2026-12-04 (Apuração: PDF de bonificações)
+
+- Botão **Baixar PDF de bonificações** na aba Apuração da bonificação, junto do quadro "Bonificação por gerente". O arquivo baixa direto (sem a janela de impressão), com o nome `Bonificacao_Gerentes_MM_AAAA.pdf`.
+- A folha é A4 retrato, com a faixa bordô do Grupo Beija Flor, o título "Bonificação dos Gerentes", a competência e uma tabela só com **Nome** e **Valor da Bonificação**, em ordem alfabética, e o **Total geral a pagar** no fim.
+- Usa os valores finais da apuração que está na tela: mês, base (individual ou unidade), valor com 100%, recolhidos e **ajustes manuais**. Quem teve o valor ajustado sai com o ajustado; o valor do sistema não aparece. Quem ficou com R$ 0,00 continua na lista.
+- O total é a soma das linhas do próprio PDF.
+- O botão só aparece com o valor da bonificação informado. Mesma permissão da aba (Admin, CEO e Supervisão).
+
 ## v1.241.0 — 2026-12-04 (Apuração da bonificação: recolher unidades e gerentes)
 
 **Pedido do Daniel (04/12, prints):** "quero poder recolher algumas unidades e alguns usuários, pois irei validar para uns mas para outros não".

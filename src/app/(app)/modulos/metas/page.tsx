@@ -71,6 +71,10 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
     const foraU = apuracao.fora.unidades.map((u) => u.id).join(',');
     const foraG = apuracao.fora.gerentes.map((g) => g.id).join(',');
     const haRecolhidos = foraU !== '' || foraG !== '';
+    /* v1.242.0 — PDF de bonificações (Nome × Valor final): os MESMOS parâmetros da tela, lidos pela rota. */
+    const pdfDeBonificacoes = valorCheio != null && apuracao.gerentes.length > 0
+      ? `/api/metas/apuracao/pdf?${new URLSearchParams(Object.entries({ month: ym, base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : '', valor: String(valorCheio), foraU, foraG, aj }).filter(([, v]) => v !== '')).toString()}`
+      : null;
     const q = (p: Record<string, string | undefined>) => {
       const sp = new URLSearchParams({ aba: 'apuracao', month: ym });
       const tudo = { base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : undefined, valor: valorCheio != null ? String(valorCheio) : undefined, foraU: foraU || undefined, foraG: foraG || undefined, aj: aj || undefined, ...p };
@@ -142,7 +146,13 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             . Médias, pontos e bonificação abaixo consideram só quem ficou.
           </div>
         )}
-        <ApuracaoExecutiva a={apuracao} mesLabel={monthLabel} />
+        <ApuracaoExecutiva
+          a={apuracao}
+          mesLabel={monthLabel}
+          acaoDaBonificacao={pdfDeBonificacoes
+            ? <a href={pdfDeBonificacoes} download className="sgo-btn sgo-btn--primary" data-testid="pdf-de-bonificacoes"><Download className="h-3.5 w-3.5" /> Baixar PDF de bonificações</a>
+            : apuracao.gerentes.length > 0 ? <span className="sgo-type-11 text-ink-500" data-testid="pdf-de-bonificacoes-sem-valor">Informe a bonificação com 100% (R$) para baixar o PDF de bonificações.</span> : undefined}
+        />
       </div>
     );
   }
