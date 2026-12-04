@@ -9,6 +9,23 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.241.0 — 2026-12-04 (Apuração da bonificação: recolher unidades e gerentes)
+
+**Pedido do Daniel (04/12, prints):** "quero poder recolher algumas unidades e alguns usuários, pois irei validar para uns mas para outros não".
+
+- Na aba **Apuração da bonificação** há um quadro novo, **Recolher da apuração**, com duas listas: Unidades e Gerentes. Marque quem não entra e clique em **Aplicar**.
+- Quem é recolhido **sai do relatório e de todos os números**: médias, pontos, "na meta" e o total da bonificação passam a considerar só quem ficou.
+- Unidade recolhida leva junto os gerentes dela; gerente que também cuida de outra unidade continua pela outra. Gerente recolhido sai de todas as unidades.
+- Uma linha **"Fora desta apuração"** nomeia quem saiu — ela aparece também no PDF, para a diretoria saber o que não está na conta.
+- O **PDF para apresentação**, a troca individual × unidade e o cálculo do valor mantêm a escolha. **Mostrar todos** desfaz.
+
+- **Ajustar valores** (aparece quando há valor de bonificação informado): a lista dos gerentes com um campo para o **valor final** de cada um. O valor do sistema continua como proposta; em branco, vale o calculado. O relatório marca "ajustado" e mostra o valor do sistema ao lado, o total é refeito e o PDF nomeia quem teve o valor ajustado. "Voltar aos valores do sistema" desfaz.
+- A unidade **COMERCIAL LINS E GUEDES LTDA ME** aparecia como **"ME"** nos relatórios e no seletor do topo; passa a aparecer como **"Lins e Guedes"** em todo o sistema.
+
+⚠️ Nada é gravado: a escolha fica no endereço da página (vale para o link e para o PDF; ao abrir a aba de novo pelo menu, volta com todos). ⚠️ Não verificado no navegador (banco de desenvolvimento fora do ar).
+
+---
+
 ## v1.240.0 — 2026-12-02 (Inventário de Utensílios: pendente de auditoria vira concluído)
 
 **Pedido do Daniel (02/12, print do Moreira):** "não quero que deixe pendente para auditar; se o gerente fez o inventário, já está ok".

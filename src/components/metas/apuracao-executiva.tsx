@@ -80,6 +80,7 @@ function LinhaDoGerente({ g, i, a }: { g: GerenteApurado; i: number; a: Apuracao
       <span className="text-right">
         <Nota pct={g.notaPct} grande />
         {g.bonus != null && <span className="mt-0.5 block text-xs font-semibold tabular-nums text-ink-900" data-testid="bonus-do-gerente">{formatBRL(g.bonus)}</span>}
+        {g.ajustado && g.bonusCalculado != null && <span className="block sgo-type-11 text-ink-500" data-testid="bonus-ajustado">ajustado · sistema {formatBRL(g.bonusCalculado)}</span>}
       </span>
     </li>
   );
@@ -145,7 +146,7 @@ export function ApuracaoExecutiva({ a, mesLabel }: { a: Apuracao; mesLabel: stri
           <Numero rotulo="Nota média dos gerentes" valor={r.notaMediaGerentes == null ? '—' : `${r.notaMediaGerentes}%`} apoio={`${r.gerentesNaMeta} de ${r.gerentes} na meta`} />
           <Numero rotulo="Pontos da rede" valor={`${pontosBR(r.pontos.obtidos)} / ${pontosBR(r.pontos.possiveis)}`} apoio={r.pontos.aproveitamentoPct == null ? undefined : `aproveitamento de ${r.pontos.aproveitamentoPct}%`} />
           {r.bonusTotal != null
-            ? <Numero rotulo="Bonificação apurada" valor={formatBRL(r.bonusTotal)} apoio={`de ${formatBRL(r.bonusCheio ?? 0)} possíveis`} />
+            ? <Numero rotulo="Bonificação apurada" valor={formatBRL(r.bonusTotal)} apoio={`de ${formatBRL(r.bonusCheio ?? 0)} possíveis${r.ajustes ? ` · ${r.ajustes} ajustado(s) à mão` : ''}`} />
             : <Numero rotulo="Pontos perdidos" valor={pontosBR(r.pontos.perdidos)} apoio="o que a rede deixou de pontuar" />}
         </div>
       </section>

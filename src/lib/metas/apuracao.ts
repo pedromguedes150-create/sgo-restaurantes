@@ -73,6 +73,9 @@ export interface GerenteApurado {
   semHorario: boolean;
   /** Valor cheio × nota; nulo quando o valor cheio não foi informado. */
   bonus: number | null;
+  /** v1.241.0 — o valor proposto pelo sistema (valor cheio × nota), quando o final foi ajustado à mão. */
+  bonusCalculado?: number | null;
+  ajustado?: boolean;
 }
 
 export interface Apuracao {
@@ -93,6 +96,8 @@ export interface Apuracao {
     pontos: SomaDePontos;
     bonusTotal: number | null;
     bonusCheio: number | null;
+    /** v1.241.0 — quantos gerentes tiveram o valor final ajustado à mão. */
+    ajustes?: number;
     /** Os componentes da rede, do pior aproveitamento para o melhor. */
     componentes: { key: string; rotulo: string; weight: number; mediaPct: number }[];
   };
@@ -113,6 +118,90 @@ export function lerValorCheio(v: string | undefined | null): number | null {
   const milhar = /^\d{1,3}(\.\d{3})+$/.test(limpo);
   const n = Number(limpo.includes(',') || milhar ? limpo.replace(/\./g, '').replace(',', '.') : limpo);
   return Number.isFinite(n) && n > 0 && n <= 1_000_000 ? Math.round(n * 100) / 100 : null;
+}
+
+/** "id1,id2" da URL → lista sem vazios nem repetidos (teto de 200 ids). */
+export function lerRecolhidos(v: string | undefined | null): string[] {
+  if (!v) return [];
+  return [...new Set(v.split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x)))].slice(0, 200);
+}
+
+/** "id:350;id2:412.5" da URL → valor final por gerente (0 a 1.000.000, centavos). Lixo é ignorado. */
+export function lerAjustes(v: string | undefined | null): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!v) return out;
+  for (const par of v.split(';').slice(0, 200)) {
+    const [id, txt] = par.split(':');
+    if (!id || txt == null || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || !/^\d+(\.\d{1,2})?$/.test(txt)) continue;
+    const n = Number(txt);
+    if (Number.isFinite(n) && n >= 0 && n <= 1_000_000) out.set(id, Math.round(n * 100) / 100);
+  }
+  return out;
+}
+export function escreverAjustes(m: Map<string, number>): string {
+  return [...m.entries()].map(([id, n]) => `${id}:${Math.round(n * 100) / 100}`).join(';');
+}
+
+/**
+ * AJUSTE MANUAL DO VALOR (v1.241.0 — pedido do Daniel, 04/12/2026: "se eu
+ * quiser mudar algum valor não consigo"). O valor do sistema (valor cheio ×
+ * nota) vira PROPOSTA: o ajuste troca só o valor final daquele gerente; a nota
+ * não muda, o calculado fica ao lado e o total é refeito. Sem valor cheio não
+ * há bonificação a ajustar; ajuste igual ao calculado não conta como ajuste.
+ */
+export function aplicarAjustes<T extends Apuracao>(a: T, ajustes: Map<string, number>): T {
+  if (a.valorCheio == null || ajustes.size === 0) return a;
+  let n = 0;
+  const gerentes = a.gerentes.map((g) => {
+    const novo = ajustes.get(g.userId);
+    if (novo == null || g.bonus == null || novo === g.bonus) return g;
+    n++;
+    return { ...g, bonus: novo, bonusCalculado: g.bonus, ajustado: true };
+  });
+  if (n === 0) return a;
+  return { ...a, gerentes, resumo: { ...a.resumo, ajustes: n, bonusTotal: Math.round(gerentes.reduce((s, g) => s + (g.bonus ?? 0), 0) * 100) / 100 } };
+}
+
+export interface RecorteDaApuracao {
+  metas: MetaDaUnidade[];
+  brutos: GerenteBruto[];
+  /** Todas as unidades e todos os gerentes ANTES do recorte — é o que os seletores oferecem. */
+  opcoes: { unidades: { id: string; name: string }[]; gerentes: { id: string; name: string; unidades: string[] }[] };
+  /** O que de fato saiu (ids que não existem no alcance são ignorados). */
+  fora: { unidades: { id: string; name: string }[]; gerentes: { id: string; name: string }[] };
+}
+
+/**
+ * RECOLHER DA APURAÇÃO (v1.241.0 — pedido do Daniel, 04/12/2026: "vou validar
+ * para uns mas para outros não"). Unidade recolhida sai com as linhas dos
+ * gerentes NELA (quem cuida de outra unidade segue pela outra); gerente
+ * recolhido sai de todas as unidades. O que sobra é apurado pela conta de
+ * sempre — médias, pontos e bonificação passam a ser só de quem ficou.
+ */
+export function recortarApuracao(metas: MetaDaUnidade[], brutos: GerenteBruto[], fora: { unidades: string[]; gerentes: string[] }): RecorteDaApuracao {
+  const nomeDaUnidade = new Map(metas.map((m) => [m.unitId, m.unitName]));
+  const porPessoa = new Map<string, { id: string; name: string; unidades: string[] }>();
+  for (const g of brutos) {
+    const p = porPessoa.get(g.userId) ?? { id: g.userId, name: g.name, unidades: [] };
+    const u = nomeDaUnidade.get(g.unitId);
+    if (u && !p.unidades.includes(u)) p.unidades.push(u);
+    porPessoa.set(g.userId, p);
+  }
+  const opcoes = {
+    unidades: metas.map((m) => ({ id: m.unitId, name: m.unitName })),
+    gerentes: [...porPessoa.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+  };
+  const semU = new Set(fora.unidades.filter((id) => nomeDaUnidade.has(id)));
+  const semG = new Set(fora.gerentes.filter((id) => porPessoa.has(id)));
+  return {
+    metas: metas.filter((m) => !semU.has(m.unitId)),
+    brutos: brutos.filter((g) => !semU.has(g.unitId) && !semG.has(g.userId)),
+    opcoes,
+    fora: {
+      unidades: opcoes.unidades.filter((u) => semU.has(u.id)),
+      gerentes: opcoes.gerentes.filter((g) => semG.has(g.id)).map((g) => ({ id: g.id, name: g.name })),
+    },
+  };
 }
 
 export function montarApuracao(metas: MetaDaUnidade[], brutos: GerenteBruto[], opts: { base: BaseDaBonificacao; modo: ModoIndividual; valorCheio?: number | null }): Apuracao {
