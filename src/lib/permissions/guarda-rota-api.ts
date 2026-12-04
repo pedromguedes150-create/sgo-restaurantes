@@ -113,6 +113,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/utensilios/catalogo': { modulo: 'CONFIG_UTENSILS', exigir: 'editar' },
 
   '/api/metas/export': { modulo: 'METAS', exigir: 'ver' },
+  // PDF de bonificações (v1.242.0): a rota ainda exige ver a rede (Admin/CEO/Supervisor), como a aba Apuração
+  '/api/metas/apuracao/pdf': { modulo: 'METAS', exigir: 'ver' },
   // Uso do SGO (v1.164.0): Excel da aba; a rota ainda exige ver a rede (Admin/CEO/Supervisor)
   '/api/metas/uso/export': { modulo: 'METAS', exigir: 'ver' },
   '/api/metas/consolidado': { modulo: 'METAS_CONSOLIDADO', exigir: 'ver' },

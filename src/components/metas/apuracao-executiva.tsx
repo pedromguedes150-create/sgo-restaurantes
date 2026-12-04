@@ -130,7 +130,7 @@ function CartaoDaUnidade({ u, a }: { u: UnidadeApurada; a: Apuracao }) {
   );
 }
 
-export function ApuracaoExecutiva({ a, mesLabel }: { a: Apuracao; mesLabel: string }) {
+export function ApuracaoExecutiva({ a, mesLabel, acaoDaBonificacao }: { a: Apuracao; mesLabel: string; acaoDaBonificacao?: ReactNode }) {
   const r = a.resumo;
   const textoDaBase = a.base === 'INDIVIDUAL'
     ? 'Bonificação pela nota INDIVIDUAL de cada gerente: o que ele deixou de fazer nos seus dias de plantão desconta só dele.'
@@ -160,6 +160,7 @@ export function ApuracaoExecutiva({ a, mesLabel }: { a: Apuracao; mesLabel: stri
         </Bloco>
       </div>
 
+      {acaoDaBonificacao && <div className="-mb-2 flex flex-wrap items-center justify-end gap-2 print:hidden" data-testid="acao-da-bonificacao">{acaoDaBonificacao}</div>}
       <Bloco
         titulo="Bonificação por gerente"
         apoio={<>A barra é a nota que vale para a bonificação{a.temIndividual ? '; o traço escuro marca a nota da unidade' : ''} e o traço cinza, a meta de {META_DA_BONIFICACAO}%.{a.valorCheio != null ? ` Valor = ${formatBRL(a.valorCheio)} × nota.` : ''} Quem cuida de mais de uma unidade recebe a média.</>}
