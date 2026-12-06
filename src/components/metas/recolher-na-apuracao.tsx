@@ -9,7 +9,7 @@ import { MultiSelect, type MultiOption } from '@/components/ui/multi-select';
  * RECOLHER UNIDADES E GERENTES DA APURAÇÃO (v1.241.0). Quem é marcado aqui sai
  * do relatório e de todos os números dele (médias, pontos, bonificação). O que
  * está recolhido mora na URL (`foraU`, `foraG`): o PDF e o link que se manda
- * saem iguais à tela. Nada é gravado.
+ * saem iguais à tela. Para guardar, "Salvar para este mês" (v1.243.0).
  */
 export function RecolherNaApuracao({ unidades, gerentes, foraUnidades, foraGerentes }: {
   unidades: MultiOption[];

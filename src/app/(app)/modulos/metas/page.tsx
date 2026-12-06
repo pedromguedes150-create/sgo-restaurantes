@@ -8,10 +8,14 @@ import { getMetaBreakdown } from '@/lib/metas/query';
 import { getQuadroDePontos } from '@/lib/metas/pontos-dados';
 import { ResumoDePontos } from '@/components/metas/pontos-da-meta';
 import { getApuracao } from '@/lib/metas/apuracao-dados';
-import { aplicarAjustes, escreverAjustes, lerAjustes, lerRecolhidos, lerValorCheio } from '@/lib/metas/apuracao';
+import { aplicarAjustes, enderecoDoEstado, escreverAjustes, estadoVazio, lerAjustes, lerRecolhidos, lerValorCheio, mesmoEstado, normalizarEstado, CHAVES_DO_ESTADO } from '@/lib/metas/apuracao';
+import { lerApuracaoSalva, podeSalvarApuracao } from '@/lib/metas/apuracao-salva';
+import { SalvarApuracao } from '@/components/metas/salvar-apuracao';
+import { redirect } from 'next/navigation';
 import { AjustarValores } from '@/components/metas/ajustar-valores';
 import { RecolherNaApuracao } from '@/components/metas/recolher-na-apuracao';
 import { ApuracaoExecutiva } from '@/components/metas/apuracao-executiva';
+import { ApuracaoPainel } from '@/components/metas/apuracao-painel';
 import { AutoPrint } from '@/components/shared/auto-print';
 import { getUnitMonthScore } from '@/lib/tasks/summary';
 import { getLateEntryPenaltyPct } from '@/lib/late-entry';
@@ -23,7 +27,7 @@ import { Card, PanelHeader } from '@/components/sgo/panel';
 import { List, ListRow } from '@/components/ui/ds/list-row';
 import { ProgressBar } from '@/components/ui/ds/progress-bar';
 import { shortUnitName } from '@/lib/unit-name';
-import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity, Award, Printer } from 'lucide-react';
+import { Trophy, Download, Settings, PieChart, Target, ListChecks, Activity, Award, Printer, LayoutGrid } from 'lucide-react';
 import { getUsoDoSgo } from '@/lib/metas/uso';
 import { UsoDoSgoView } from '@/components/metas/uso-do-sgo';
 import { comporMeta, resumirRanking } from '@/lib/metas/graficos';
@@ -42,7 +46,7 @@ function lastMonths(n: number): { value: string; label: string }[] {
   return out;
 }
 
-export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string; foraU?: string; foraG?: string; aj?: string } }) {
+export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string; foraU?: string; foraG?: string; aj?: string; formato?: string } }) {
   const user = (await getSessionUser())!;
   const podeVer = await permissaoDeRota(user.role);
   const months = lastMonths(12);
@@ -62,6 +66,9 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
   ] : undefined;
   /* v1.238.0 — APURAÇÃO DA BONIFICAÇÃO: o relatório executivo (nota da unidade × nota individual do gerente). */
   if (aba === 'apuracao') {
+    /* v1.243.0 — APURAÇÃO SALVA POR MÊS: sem nenhuma escolha na URL, a aba abre no que foi salvo para o mês. */
+    const salva = await lerApuracaoSalva(ym);
+    if (salva && !CHAVES_DO_ESTADO.some((k) => searchParams[k])) redirect(enderecoDoEstado(ym, salva.estado, { imprimir: searchParams.imprimir === '1' ? '1' : '', formato: searchParams.formato === 'painel' ? 'painel' : '' }));
     const valorCheio = lerValorCheio(searchParams.valor);
     /* v1.241.0 — unidades e gerentes recolhidos (na URL): saem do relatório e de todos os números. */
     const calculada = await getApuracao(user, ym, { base: searchParams.base, valorCheio, foraUnidades: lerRecolhidos(searchParams.foraU), foraGerentes: lerRecolhidos(searchParams.foraG) });
@@ -71,6 +78,9 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
     const foraU = apuracao.fora.unidades.map((u) => u.id).join(',');
     const foraG = apuracao.fora.gerentes.map((g) => g.id).join(',');
     const haRecolhidos = foraU !== '' || foraG !== '';
+    /* O que está VALENDO na tela, na forma canônica — é isto que se salva e que se compara com o salvo. */
+    const estadoAtual = normalizarEstado({ base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : '', valor: valorCheio != null ? String(valorCheio) : '', foraU, foraG, aj });
+    const salvoEm = salva?.salvoEm ? new Date(salva.salvoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     /* v1.242.0 — PDF de bonificações (Nome × Valor final): os MESMOS parâmetros da tela, lidos pela rota. */
     const pdfDeBonificacoes = valorCheio != null && apuracao.gerentes.length > 0
       ? `/api/metas/apuracao/pdf?${new URLSearchParams(Object.entries({ month: ym, base: apuracao.base === 'UNIDADE' && apuracao.temIndividual ? 'unidade' : '', valor: String(valorCheio), foraU, foraG, aj }).filter(([, v]) => v !== '')).toString()}`
@@ -81,6 +91,31 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
       for (const [k, v] of Object.entries(tudo)) if (v) sp.set(k, v);
       return `/modulos/metas?${sp.toString()}`;
     };
+    /* v1.244.0 — PAINEL EM UMA PÁGINA: a mesma apuração (mesmo mês, base e recolhidos) numa A4 deitada.
+       A prévia traz o "Recolher" para tirar ou devolver unidades antes de imprimir. */
+    if (searchParams.formato === 'painel') {
+      return (
+        <div className="space-y-4">
+          {searchParams.imprimir === '1' && <AutoPrint />}
+          <div className="sgo-panel sgo-panel--solid flex flex-wrap items-center gap-3 p-4 print:hidden" data-testid="barra-do-painel">
+            <div className="min-w-[12rem] flex-1">
+              <div className="sgo-type-13 font-semibold text-ink-900">Painel da apuração em uma página · {monthLabel}</div>
+              <div className="sgo-type-11 text-ink-500">Para tirar ou devolver uma unidade, use “Recolher da apuração” abaixo e toque em Aplicar: os números da rede são refeitos sem ela. Na impressão, escolha “Salvar como PDF”.</div>
+            </div>
+            <a href={q({})} className="sgo-btn" data-testid="voltar-da-folha">Voltar à apuração</a>
+            <a href={q({ formato: 'painel', imprimir: '1' })} className="sgo-btn sgo-btn--primary" data-testid="imprimir-painel"><Printer className="h-3.5 w-3.5" /> Imprimir / salvar PDF</a>
+          </div>
+          <RecolherNaApuracao
+            key={`${foraU}|${foraG}`}
+            unidades={apuracao.opcoes.unidades.map((u) => ({ value: u.id, label: u.name }))}
+            gerentes={apuracao.opcoes.gerentes.map((g) => ({ value: g.id, label: g.unidades.length ? `${g.name} · ${g.unidades.join(', ')}` : g.name }))}
+            foraUnidades={apuracao.fora.unidades.map((u) => u.id)}
+            foraGerentes={apuracao.fora.gerentes.map((g) => g.id)}
+          />
+          <ApuracaoPainel a={apuracao} mesLabel={monthLabel} fora={[...apuracao.fora.unidades.map((u) => shortUnitName(u.name)), ...apuracao.fora.gerentes.map((g) => g.name)]} />
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         {searchParams.imprimir === '1' && <AutoPrint />}
@@ -89,7 +124,10 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             title="Metas e Performance"
             subtitle={<>Mês {monthLabel}<span className="block"><FamilyTabs active="/modulos/metas" /></span></>}
             tabs={tabs}
-            actions={<a href={q({ imprimir: '1' })} target="_blank" rel="noreferrer" className="sgo-btn" data-testid="pdf-da-apuracao"><Printer className="h-3.5 w-3.5" /> PDF para apresentação</a>}
+            actions={<>
+              <a href={q({ formato: 'painel' })} target="_blank" rel="noreferrer" className="sgo-btn sgo-btn--primary" data-testid="painel-em-uma-pagina"><LayoutGrid className="h-3.5 w-3.5" /> Painel em uma página (PDF)</a>
+              <a href={q({ imprimir: '1' })} target="_blank" rel="noreferrer" className="sgo-btn" data-testid="pdf-da-apuracao"><Printer className="h-3.5 w-3.5" /> PDF para apresentação</a>
+            </>}
           />
         </div>
         <div className="sgo-filtros -mx-4 print:hidden" data-testid="filtros-da-apuracao">
@@ -114,6 +152,16 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             <button type="submit" className="sgo-btn sgo-btn--sm">Calcular</button>
           </form>
         </div>
+        <SalvarApuracao
+          ym={ym}
+          mesLabel={monthLabel}
+          atual={estadoAtual}
+          vazio={estadoVazio(estadoAtual)}
+          igual={salva != null && mesmoEstado(estadoAtual, salva.estado)}
+          salvo={salva ? { por: salva.salvoPorNome, em: salvoEm } : null}
+          voltarAoSalvo={salva ? enderecoDoEstado(ym, salva.estado) : null}
+          podeSalvar={podeSalvarApuracao(user)}
+        />
         <RecolherNaApuracao
           key={`${foraU}|${foraG}`}
           unidades={apuracao.opcoes.unidades.map((u) => ({ value: u.id, label: u.name }))}

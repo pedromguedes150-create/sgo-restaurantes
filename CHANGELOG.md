@@ -9,6 +9,24 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.244.0 — 2026-12-06 (Apuração: painel em uma página)
+
+- A aba Apuração da bonificação ganhou o botão **Painel em uma página (PDF)**. Ele abre a rede inteira numa folha A4 deitada: a capa com os números do mês, um cartão por unidade e o bloco "Onde a rede ganha e perde pontos".
+- Cada cartão traz a nota, os pontos, a barra de cada componente, os descontos, os gerentes e uma **análise da unidade** em uma frase: quanto falta para a meta, onde ela mais pontuou e onde mais perdeu pontos.
+- O bloco da rede mostra o aproveitamento de cada componente e duas listas: **onde a rede mais pontuou** e **onde a rede mais perdeu**, em pontos, com a melhor unidade e a de menor nota.
+- **Você escolhe as unidades.** Na prévia do painel há o "Recolher da apuração": marque as unidades (ou gerentes) que não entram, toque em Aplicar e a folha é refeita sem elas — inclusive as médias e os pontos da rede. A capa diz quem ficou fora.
+- A folha se ajusta sozinha para caber em uma página: escolhe o número de colunas e o tamanho em que a letra sai maior.
+- O que for recolhido pode ser guardado com "Salvar para este mês" (v1.243.0). Nenhuma regra de meta ou de bonificação mudou.
+
+## v1.243.0 — 2026-12-04 (Apuração: salvar por mês)
+
+- A aba Apuração da bonificação ganhou o quadro **Apuração do mês**, com o botão **Salvar para este mês**. Ele guarda as escolhas daquele mês: o valor da bonificação com 100%, a base (individual ou unidade), as unidades e gerentes recolhidos e os **valores ajustados à mão**.
+- Ao abrir a aba de um mês que tem apuração salva, a tela já vem com o que foi salvo — inclusive pelo menu, em outro computador ou para outra pessoa. Cada mês tem o seu salvo.
+- O quadro diz se a tela é o que está salvo (quem salvou e quando) ou se há mudanças ainda não salvas. "Voltar ao salvo" descarta as mudanças; "Salvar por cima" grava as novas; "Apagar o salvo" volta a aba ao estado limpo.
+- Só o Administrador (e o CEO) salva e apaga; a Supervisão vê o que foi salvo. Tudo fica na Auditoria.
+- As notas e os valores calculados continuam sendo montados na hora: o que se salva são as escolhas. O valor ajustado fica fixo no que você digitou, mesmo que a nota do gerente mude depois.
+- O PDF de bonificações e o PDF para apresentação saem com o que está na tela, como antes.
+
 ## v1.242.0 — 2026-12-04 (Apuração: PDF de bonificações)
 
 - Botão **Baixar PDF de bonificações** na aba Apuração da bonificação, junto do quadro "Bonificação por gerente". O arquivo baixa direto (sem a janela de impressão), com o nome `Bonificacao_Gerentes_MM_AAAA.pdf`.

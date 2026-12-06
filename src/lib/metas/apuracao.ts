@@ -162,6 +162,30 @@ export function aplicarAjustes<T extends Apuracao>(a: T, ajustes: Map<string, nu
   return { ...a, gerentes, resumo: { ...a.resumo, ajustes: n, bonusTotal: Math.round(gerentes.reduce((s, g) => s + (g.bonus ?? 0), 0) * 100) / 100 } };
 }
 
+/**
+ * ESTADO DA APURAÇÃO (v1.243.0): as escolhas que a tela carrega na URL e que
+ * passam a poder ser SALVAS por mês. Sempre na forma canônica (ids em ordem,
+ * valor como número), para "a tela é igual ao salvo?" ser uma comparação de texto.
+ */
+export interface EstadoDaApuracao { base: 'unidade' | ''; valor: string; foraU: string; foraG: string; aj: string }
+export const CHAVES_DO_ESTADO = ['base', 'valor', 'foraU', 'foraG', 'aj'] as const;
+
+export function normalizarEstado(p: { base?: string | null; valor?: string | null; foraU?: string | null; foraG?: string | null; aj?: string | null }): EstadoDaApuracao {
+  const valor = lerValorCheio(p.valor);
+  const ids = (v: string | null | undefined) => lerRecolhidos(v).sort().join(',');
+  const aj = valor == null ? '' : escreverAjustes(new Map([...lerAjustes(p.aj).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+  return { base: p.base === 'unidade' ? 'unidade' : '', valor: valor == null ? '' : String(valor), foraU: ids(p.foraU), foraG: ids(p.foraG), aj };
+}
+export const estadoVazio = (e: EstadoDaApuracao) => CHAVES_DO_ESTADO.every((k) => e[k] === '');
+export const mesmoEstado = (a: EstadoDaApuracao, b: EstadoDaApuracao) => CHAVES_DO_ESTADO.every((k) => a[k] === b[k]);
+/** O endereço da aba com aquele estado. */
+export function enderecoDoEstado(ym: string, e: EstadoDaApuracao, extra: Record<string, string> = {}): string {
+  const sp = new URLSearchParams({ aba: 'apuracao', month: ym });
+  for (const k of CHAVES_DO_ESTADO) if (e[k]) sp.set(k, e[k]);
+  for (const [k, v] of Object.entries(extra)) if (v) sp.set(k, v);
+  return `/modulos/metas?${sp.toString()}`;
+}
+
 export interface RecorteDaApuracao {
   metas: MetaDaUnidade[];
   brutos: GerenteBruto[];
