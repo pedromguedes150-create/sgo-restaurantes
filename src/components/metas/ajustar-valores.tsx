@@ -12,7 +12,7 @@ export interface LinhaDoAjuste { userId: string; name: string; unidades: string;
  * AJUSTAR O VALOR DE UM GERENTE (v1.241.0). O sistema propõe valor cheio × nota;
  * aqui se troca o valor final de quem for preciso. Campo vazio = fica o
  * calculado. Os ajustes moram na URL (`aj`), como os recolhidos: valem para a
- * tela, o link e o PDF, e nada é gravado.
+ * tela, o link e o PDF; para guardar, "Salvar para este mês" (v1.243.0).
  */
 export function AjustarValores({ linhas }: { linhas: LinhaDoAjuste[] }) {
   const router = useRouter();
