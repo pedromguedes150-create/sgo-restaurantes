@@ -22,6 +22,8 @@ import { getWastePhotoRequired } from '@/lib/waste/foto-config';
 import { dataBR } from '@/lib/waste/painel-calculo';
 import { tipoPorCodigo } from '@/lib/waste/tipos';
 import { podeLancarDiaAnterior } from '@/lib/waste/dia-anterior';
+import { SemSobraHoje } from '@/components/waste/sem-sobra-hoje';
+import { diaTemLancamento, semSobraDoDia } from '@/lib/waste/sem-sobra';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +57,17 @@ export default async function DesperdiciosPage({
   const podeEscolherDia = podeLancarDiaAnterior(user);
   const operationalDate = podeEscolherDia && searchParams.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date) && searchParams.date <= today ? searchParams.date : today;
   const isBackdated = operationalDate !== today;
+  /* v1.248.0 — "Sem sobra hoje": o dia sem desperdício é declarado, não deixado em branco. */
+  const [declaracao, temLancamento] = await Promise.all([semSobraDoDia(selected.id, operationalDate), diaTemLancamento(selected.id, operationalDate)]);
+  const semSobra = (
+    <SemSobraHoje
+      unitId={selected.id}
+      operationalDate={operationalDate}
+      temLancamento={temLancamento}
+      rotuloDoDia={isBackdated ? `em ${operationalDate.slice(8, 10)}/${operationalDate.slice(5, 7)}` : 'hoje'}
+      declarado={declaracao ? { porQuem: declaracao.porQuem, hora: new Date(declaracao.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) } : null}
+    />
+  );
   const seletorDeDia = (aba: Aba) =>
     podeEscolherDia
       ? <WasteDatePicker unitId={selected.id} date={operationalDate} max={today} aba={aba} />
@@ -113,6 +126,7 @@ export default async function DesperdiciosPage({
           <CardContent className="space-y-3">
             {seletorDeDia('salgados')}
             {isBackdated && <p className="sgo-aviso sgo-aviso--atencao">Lançando para um dia anterior ({dataBR(operationalDate)}).</p>}
+            {semSobra}
             <p className="text-xs text-ink-500">A lanchonete pode lançar mais de uma vez no dia (manhã e noite): cada lançamento tem as suas linhas e a sua foto, e um não apaga o outro.</p>
             <SalgadosDia
               unitId={selected.id}
@@ -195,6 +209,7 @@ export default async function DesperdiciosPage({
         <CardContent className="space-y-3">
           {seletorDeDia('restaurante')}
           {isBackdated && <p className="sgo-aviso sgo-aviso--atencao">Lançando para um dia anterior ({dataBR(operationalDate)}).</p>}
+          {semSobra}
           {!fotoObrigatoria && <p className="text-xs text-ink-500">Foto dos procedimentos: <b>opcional</b> por enquanto — se tirar, ela aparece na conferência.</p>}
           {entry?.createdBy && (
             <p className="mb-3 text-xs text-ink-500">Registrado por {entry.createdBy} · total atual {entry.total.toFixed(2)} KG</p>

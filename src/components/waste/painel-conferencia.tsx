@@ -22,6 +22,7 @@ const CELULA: Record<Exclude<CelulaDoMapa, null>, { cls: string; titulo: string 
   parcial: { cls: 'bg-warning', titulo: 'lançado, foto incompleta' },
   'sem-foto': { cls: 'bg-warning', titulo: 'lançado sem foto' },
   'sem-peso': { cls: 'bg-ink-400', titulo: 'lançado sem peso' },
+  'sem-sobra': { cls: 'bg-info', titulo: 'declarado sem sobra' },
 };
 
 /**
@@ -94,6 +95,7 @@ export function PainelConferencia({ d, filtro, linkFiltro, fotoObrigatoria }: {
             <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-success" /> com foto</span>
             <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-warning" /> sem foto / incompleta</span>
             <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-ink-400" /> sem peso</span>
+            <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-info" /> declarado sem sobra</span>
             <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded border border-dashed border-line-strong" /> não lançou</span>
             <span>· toque num dia para ir ao lançamento</span>
           </p>

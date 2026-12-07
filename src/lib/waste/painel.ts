@@ -239,14 +239,16 @@ export async function getConferencia(user: SessionUser, frente: Frente, year: nu
     lancamentos.sort((a, b) => b.date.localeCompare(a.date) || a.unitName.localeCompare(b.unitName, 'pt-BR') || a.registradoEm.localeCompare(b.registradoEm));
   }
 
-  const mapa = mapaDeLancamentos(alvo, dias, lancamentos.map((l) => ({ unitId: l.unitId, date: l.date, foto: l.foto })));
+  const semSobra = await import('@/lib/waste/sem-sobra').then((m) => m.diasSemSobra(alvo.map((u) => u.id), `${year}-${String(month).padStart(2, '0')}`)).catch(() => new Map<string, string>());
+  const mapa = mapaDeLancamentos(alvo, dias, lancamentos.map((l) => ({ unitId: l.unitId, date: l.date, foto: l.foto })), new Set(semSobra.keys()));
   const esperados = alvo.length * dias.length;
+  const diasCobertos = mapa.reduce((n, l) => n + l.lancados, 0);
   return {
     frente, year, month, unidades: todas, escolhida, dias, mapa, lancamentos,
     resumo: {
       lancamentos: lancamentos.length,
       esperados,
-      semLancamento: Math.max(0, esperados - lancamentos.length),
+      semLancamento: Math.max(0, esperados - diasCobertos),
       fotoCompleta: lancamentos.filter((l) => l.foto === 'completa').length,
       fotoFaltando: lancamentos.filter((l) => l.foto === 'sem-foto' || l.foto === 'parcial').length,
       depois: lancamentos.filter((l) => l.depois).length,

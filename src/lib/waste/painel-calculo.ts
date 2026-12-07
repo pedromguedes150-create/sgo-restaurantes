@@ -193,13 +193,15 @@ export function lancadoDepois(operationalDate: string, criadoEmBrasilia: string)
   return (d(criadoEmBrasilia) - d(operationalDate)) / 86_400_000 > 1;
 }
 
-export type CelulaDoMapa = 'completa' | 'parcial' | 'sem-foto' | 'sem-peso' | null;
+export type CelulaDoMapa = 'completa' | 'parcial' | 'sem-foto' | 'sem-peso' | 'sem-sobra' | null;
 
 /** Mapa unidade × dia do mês: o que cada dia tem (null = não lançou). */
 export function mapaDeLancamentos(
   unidades: { id: string; name: string }[],
   dias: string[],
   registros: { unitId: string; date: string; foto: SituacaoDaFoto }[],
+  /** v1.248.0 — dias DECLARADOS "sem sobra" (chave `unidade|dia`): contam como lançados; o lançamento de verdade vence. */
+  semSobra: ReadonlySet<string> = new Set(),
 ): { unitId: string; unitName: string; dias: CelulaDoMapa[]; lancados: number }[] {
   /* v1.203.0: mais de um lançamento no mesmo dia (Salgados: manhã e noite) — vale a PIOR situação de foto. */
   const gravidade: Record<SituacaoDaFoto, number> = { completa: 0, 'sem-peso': 1, parcial: 2, 'sem-foto': 3 };
@@ -210,7 +212,7 @@ export function mapaDeLancamentos(
     if (atual === undefined || gravidade[r.foto] > gravidade[atual]) por.set(k, r.foto);
   }
   return unidades.map((u) => {
-    const cel = dias.map((d) => por.get(`${u.id}|${d}`) ?? null);
+    const cel = dias.map((d): CelulaDoMapa => por.get(`${u.id}|${d}`) ?? (semSobra.has(`${u.id}|${d}`) ? 'sem-sobra' : null));
     return { unitId: u.id, unitName: u.name, dias: cel, lancados: cel.filter((c) => c !== null).length };
   });
 }
