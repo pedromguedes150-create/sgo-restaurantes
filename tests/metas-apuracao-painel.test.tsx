@@ -138,12 +138,12 @@ describe('Painel da apuração: letra grande', () => {
     expect(lerTamanho('uma')).toBe('uma-pagina');
   });
 
-  it('quatro cartões por fileira e a letra maior do que na página única', () => {
+  it('três cartões largos por fileira e a letra maior do que na página única', () => {
     const ap = rede(12);
     const g = medirPainel(ap, 6, 'grande');
     const u = medirPainel(ap, 6, 'uma-pagina');
-    expect(g.colunas).toBe(4);
-    expect(g.linhas).toHaveLength(3);
+    expect(g.colunas).toBe(3);
+    expect(g.linhas).toHaveLength(4);
     expect(g.escala).toBeGreaterThan(u.escala * 1.1);
     expect(g.escala).toBeLessThanOrEqual(GRANDE.escalaMaxima);
     expect(g.cabeEmUmaPagina).toBe(false);

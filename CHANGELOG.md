@@ -9,6 +9,10 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.245.1 — 2026-12-07 (Apuração: painel um pouco maior)
+
+- O painel das unidades ficou **um pouco maior**: agora são três unidades por fileira (cartões mais largos), duas fileiras por página. A letra sai cerca de 10% maior que na versão anterior. "Tudo em uma página" continua disponível na prévia.
+
 ## v1.245.0 — 2026-12-06 (Apuração: painel com letra maior)
 
 - O painel das unidades da Apuração passa a sair com **letra maior (tamanho mediano)** por padrão: quatro unidades por fileira, duas fileiras por página, e a folha continua na página seguinte. Com 9 unidades são 2 páginas; com 12, também 2 ou 3, conforme o número de gerentes.
