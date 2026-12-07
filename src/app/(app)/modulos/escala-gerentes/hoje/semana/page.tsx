@@ -140,16 +140,8 @@ export default async function RelatorioSemanalPage({ searchParams }: { searchPar
             </table>
           </div>
 
-          {/* ── Atenção ── */}
-          <section className="space-y-1 text-xs" data-testid="atencao-da-semana">
-            {s.descobertos.map((d) => (
-              <p key={d.unitName} className="font-bold text-brand">
-                ATENÇÃO: {nomeDaLoja(d.unitName)} aparece sem cobertura gerencial em {textoDosDias(d.dias)}.
-              </p>
-            ))}
-            {r.semHorario > 0 && (
-              <p className="text-ink-900">{r.semHorario} gerente(s) sem horário cadastrado na rede. Conferir a cobertura após os lançamentos.</p>
-            )}
+          {/* ── Rodapé — os avisos de "sem cobertura" e "sem horário" saíram (Daniel, 07/12) ── */}
+          <section className="space-y-1 text-xs" data-testid="rodape-da-semana">
             <p className="text-ink-500">
               {r.unidades} unidade(s) · {r.gerentes} gerente(s) · emitido em {ddmmaaaa(hoje)} pelo SGO Beija Flor · não inclui o Centro de Distribuição nem a unidade Produtos
             </p>

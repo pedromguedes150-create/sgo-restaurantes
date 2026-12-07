@@ -9,6 +9,10 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.248.2 — 2026-12-07 (Relatório semanal de folgas sem os avisos do rodapé)
+
+- No relatório semanal da Escala de gerentes saíram as linhas "ATENÇÃO: … aparece sem cobertura gerencial" e "N gerente(s) sem horário cadastrado na rede". Fica só o rodapé com unidades, gerentes e data de emissão. A tela "Hoje na rede" não mudou.
+
 ## v1.248.1 — 2026-12-07 (Apuração sem quem está em treinamento · dispensa visível em Metas)
 
 - **Em treinamento fica fora da bonificação.** Quem foi ocultado na Escala de gerentes (botão "Ocultar") deixa de aparecer também na Apuração da bonificação, no PDF e no Excel de bonificações e nos pontos por gerente — e não divide mais o plantão com os gerentes na nota individual. Para voltar, use "Mostrar de novo" na Escala de gerentes.
