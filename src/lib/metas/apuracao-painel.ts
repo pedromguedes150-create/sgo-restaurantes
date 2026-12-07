@@ -153,7 +153,7 @@ function medirCom(unidades: UnidadeApurada[], componentesDaRede: number, colunas
  */
 export type TamanhoDoPainel = 'grande' | 'uma-pagina';
 export const lerTamanho = (v: string | undefined | null): TamanhoDoPainel => (v === 'uma' ? 'uma-pagina' : 'grande');
-export const GRANDE = { colunas: 4, colunasComPoucas: 3, cartao: 320, fileirasPorPagina: 2, escalaMaxima: 1.03 } as const;
+export const GRANDE = { colunas: 3, colunasComPoucas: 3, cartao: 390, fileirasPorPagina: 2, escalaMaxima: 1.03 } as const;
 
 function medirGrande(unidades: UnidadeApurada[], componentesDaRede: number): MedidaDoPainel {
   /* Tamanho MEDIANO (pedido do Daniel, 07/12): 4 cartões por fileira; até 3 unidades, 3. */
