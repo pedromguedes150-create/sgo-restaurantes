@@ -127,8 +127,19 @@ export async function getChecklistsCoverage(unitId: string, yearMonth: string): 
 
 /** Cobertura diária do mês: done = dias com lançamento, missed = dias sem. */
 export async function getWasteCoverage(unitId: string, yearMonth: string): Promise<Cobertura> {
-  const done = await prisma.wasteEntry.count({ where: { unitId, operationalDate: { startsWith: yearMonth } } });
-  return cobertura(done, decorridos(yearMonth));
+  const dec = decorridos(yearMonth);
+  /* v1.247.0 — a lanchonete lança pela frente Salgados: o dia com lançamento de QUALQUER das duas frentes conta
+     (um dia = um, mesmo com as duas). Antes só o Restaurante contava e a lanchonete ficava com 0%. Vale de nov/2026. */
+  if (yearMonth < '2026-11') {
+    const done = await prisma.wasteEntry.count({ where: { unitId, operationalDate: { startsWith: yearMonth } } });
+    return cobertura(done, dec);
+  }
+  const [rest, salg] = await Promise.all([
+    prisma.wasteEntry.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true } }),
+    prisma.wasteSnackLaunch.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true } }),
+  ]);
+  const dias = new Set([...rest, ...salg].map((x) => x.operationalDate));
+  return cobertura(dias.size, dec);
 }
 /**
  * Comandas — CUMPRIMENTO DA ROTINA (v1.202.0): conferências feitas ÷ dias em que

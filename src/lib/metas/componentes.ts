@@ -20,6 +20,8 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
   ]);
   /* v1.180.0 — peso e status VIGENTES NO MÊS pedido, numa leitura só (mês fechado = os valores que valiam nele). */
   const vig = await carregarConfigDaMeta(yearMonth);
+  /* v1.247.0 — o que NÃO SE APLICA a esta unidade neste mês sai da lista (e, com isso, da conta). */
+  const dispensados = await import('./nao-se-aplica').then((m) => m.dispensadosDaUnidade(unitId, yearMonth));
   const [tasks, t, c, e, w, cm, cash, sch, canc, st, inv, ut, cert, opNotes, opGas, opOil, opPay, ml] = await Promise.all([
     cfg.getChecklistsCoverage(unitId, yearMonth),
     getTrainingMonthStats(unitId, yearMonth),
@@ -51,7 +53,7 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
   };
   const op = (nome: string, cob: { pct: number | null; penalizacao: number }) => (cob.pct == null ? `${nome} (auditoria de lançamento)` : `${nome} — conformidade ${String(cob.pct).replace('.', ',')}% (desconto −${String(cob.penalizacao).replace('.', ',')}% do peso)`);
   const comp = (key: string, name: string, cob: { done: number; missed: number; scorePct?: number }): ComponenteDaMeta => ({ key, name, weight: vig.peso(key), status: vig.status(key), done: cob.done, missed: cob.missed, ...(cob.scorePct != null ? { scorePct: cob.scorePct } : {}) });
-  return [
+  const todos = [
     comp('TASKS', NOME_CHECKLISTS, tasks),
     comp('TRAINING', 'Treinamentos (POPs)', t),
     comp('COMMUNICATION', 'Comunicados', c),
@@ -73,6 +75,7 @@ export async function componentesDaMeta(unitId: string, yearMonth: string): Prom
     /* v1.234.0 — gerentes COM folga/férias no mês ÷ gerentes da unidade; o nome diz quem falta. */
     comp('MANAGER_SCHEDULE', ml && ml.semFolga > 0 ? `Escala de gerentes — sem folga cadastrada: ${ml.nomesSemFolga.join(', ')}` : 'Escala de gerentes (folgas do mês cadastradas)', ml ? { done: ml.gerentes - ml.semFolga, missed: ml.semFolga } : { done: 0, missed: 0 }),
   ];
+  return dispensados.size > 0 ? todos.filter((c) => !dispensados.has(c.key)) : todos;
 }
 
 export interface DescontosDaMeta {

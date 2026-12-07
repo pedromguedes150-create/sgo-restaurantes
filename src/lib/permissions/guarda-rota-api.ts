@@ -117,6 +117,7 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/metas/apuracao/pdf': { modulo: 'METAS', exigir: 'ver' },
   // Salvar a apuração do mês (v1.243.0): a lib ainda exige ADMIN/CEO
   '/api/metas/apuracao': { modulo: 'METAS', exigir: 'editar' },
+  '/api/metas/nao-se-aplica': { modulo: 'METAS', exigir: 'editar' },
   // Uso do SGO (v1.164.0): Excel da aba; a rota ainda exige ver a rede (Admin/CEO/Supervisor)
   '/api/metas/uso/export': { modulo: 'METAS', exigir: 'ver' },
   '/api/metas/consolidado': { modulo: 'METAS_CONSOLIDADO', exigir: 'ver' },

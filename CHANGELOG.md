@@ -9,6 +9,14 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.247.0 — 2026-12-07 (Meta: o que não se aplica a cada unidade)
+
+- **Componente que não se aplica à unidade.** Na Configuração da Meta há um quadro novo, "O que não se aplica a cada unidade". O Administrador escolhe a unidade e marca o que ela não tem (ex.: Igarapé — Comandas e Gestão de Troco; Vespasiano — Gestão de Troco). O componente marcado sai da conta daquela unidade e o peso dele é repartido entre os demais, na mesma proporção.
+- Exemplo: com os pesos de hoje, uma lanchonete sem comandas e sem cofre que fazia tudo certo parava em 83%; agora é medida sobre 75 pontos e chega a 100%. Quem deixa de fazer o que se aplica continua perdendo ponto — ninguém ganha nota de graça.
+- **Vale a partir de novembro/2026**: a tela pede o mês de início (de novembro até o mês atual) e um motivo, que fica na Auditoria. Checklists não podem ser dispensados.
+- **Desperdício da lanchonete.** O dia com lançamento em Sobras Lanchonete (salgados) passa a contar como dia lançado na meta, junto com Sobras Restaurantes. Antes só o lançamento do restaurante contava, e a lanchonete ficava zerada nesse componente. Também vale de novembro/2026 em diante, na nota da unidade e na nota individual.
+- A dispensa vale para tudo que lê a meta: Metas, ranking, Apuração da bonificação, painel, Uso do SGO, nota individual e a tela inicial do gerente.
+
 ## v1.246.0 — 2026-12-07 (Pedidos: impressão que não perde linha · Escala de gerentes: ocultar quem está em treinamento)
 
 - **Pedidos por setor — a folha impressa não perde mais linha.** Um item ("Pão de sal") estava no pedido e não saiu no papel do separador. A folha não tinha margem própria: quando a impressora está em "margens: nenhuma", a linha que cai no corte da página fica na faixa que a impressora não imprime (no mesmo papel o "10." saiu como "0."). Agora a folha tem margem própria, um respiro no topo e no pé de TODA página (mesmo com margem zero) e nenhuma linha é partida entre duas páginas.
