@@ -21,6 +21,7 @@ import {
   type AusenciaProxima, type GerenteHoje, type ResumoHoje, type UnidadeHoje,
 } from '@/lib/manager-schedule-regras';
 import { diasDaSemana, montarSemana, unidadeDeApoio, type SemanaDaRede } from '@/lib/manager-schedule-semana';
+import { semOsOcultos } from '@/lib/manager-schedule-ocultos';
 import type { SessionUser } from '@/lib/auth/session';
 
 /** Gerentes de cada unidade com as ausências ATIVAS que tocam [de, ate]. */
@@ -33,8 +34,9 @@ async function gerentesDaRede(user: SessionUser, de: string, ate: string, semApo
   /* O relatório da diretoria é só das LOJAS: CD e Produtos/Fábrica são tratados à parte. */
   const units = semApoio ? todas.filter((u) => !unidadeDeApoio(u)) : todas;
   const unitIds = units.map((u) => u.id);
+  const visiveis = await semOsOcultos();
   const usuarios = unitIds.length === 0 ? [] : await prisma.user.findMany({
-    where: { active: true, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId: { in: unitIds } } } },
+    where: { active: true, ...visiveis, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId: { in: unitIds } } } },
     orderBy: { name: 'asc' },
     select: {
       id: true, name: true,

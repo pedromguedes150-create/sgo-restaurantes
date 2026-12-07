@@ -6,6 +6,7 @@ import {
   lancarFolgaDoGerente,
   apagarFolgaDoGerente,
 } from '@/lib/manager-schedule-central';
+import { ocultarDaEscala } from '@/lib/manager-schedule-ocultos';
 
 /**
  * Escala de gerentes — gravação central.
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
     });
   } else if (b.action === 'deleteFolga') {
     r = await apagarFolgaDoGerente(user, String(b.id ?? ''), b.motivo);
+  } else if (b.action === 'ocultar') {
+    r = await ocultarDaEscala(user, alvo, b.oculto !== false);
   }
 
   if (!r) return NextResponse.json({ error: 'Operação desconhecida' }, { status: 400 });

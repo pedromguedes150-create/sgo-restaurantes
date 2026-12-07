@@ -9,6 +9,17 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.246.0 — 2026-12-07 (Pedidos: impressão que não perde linha · Escala de gerentes: ocultar quem está em treinamento)
+
+- **Pedidos por setor — a folha impressa não perde mais linha.** Um item ("Pão de sal") estava no pedido e não saiu no papel do separador. A folha não tinha margem própria: quando a impressora está em "margens: nenhuma", a linha que cai no corte da página fica na faixa que a impressora não imprime (no mesmo papel o "10." saiu como "0."). Agora a folha tem margem própria, um respiro no topo e no pé de TODA página (mesmo com margem zero) e nenhuma linha é partida entre duas páginas.
+- **Contagem para conferir.** Cada setor mostra quantos itens tem ("8 itens") e, no papel, termina com "Fim de CONFEITARIA — 8 itens. Confira a contagem."; o cabeçalho traz o total do pedido e a última linha repete o total. Se o papel não bater com a contagem, falta alguma coisa.
+- **Lista grande não é mais cortada em silêncio.** O limite passou de 80 para 300 itens por setor; acima disso (ou linha com mais de 200 caracteres) o pedido NÃO é enviado e a tela diz qual setor passou do limite — antes o que sobrava era descartado sem aviso.
+
+- Na **Escala de gerentes**, cada pessoa do Cadastro ganhou o botão **Ocultar**. Serve para quem já tem usuário de gerente mas ainda está em treinamento: a pessoa sai da escala sem mudar o perfil dela no sistema.
+- Quem está oculto não aparece na grade do mês, no "Hoje na rede", no relatório semanal de folgas nem no Controle de gerentes, e **não conta como gerente sem folga** na meta da unidade.
+- Os ocultos ficam listados no quadro "Em treinamento — fora da escala", com o botão **Mostrar de novo** para quando a pessoa assumir como gerente.
+- Quem pode ocultar é quem já lança folgas na Escala de gerentes (Supervisão e Administração), só nas unidades que enxerga. Fica registrado na Auditoria.
+
 ## v1.245.1 — 2026-12-07 (Apuração: painel um pouco maior)
 
 - O painel das unidades ficou **um pouco maior**: agora são três unidades por fileira (cartões mais largos), duas fileiras por página. A letra sai cerca de 10% maior que na versão anterior. "Tudo em uma página" continua disponível na prévia.

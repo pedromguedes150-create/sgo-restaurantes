@@ -236,7 +236,12 @@ export function ManagerScheduleClient({
                     {l.startTime || l.endTime ? ` · ${l.startTime ?? ''}–${l.endTime ?? ''}` : ''}
                   </p>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="outline" disabled={busy} data-testid="ocultar-da-escala"
+                    title="Em treinamento: tira da escala de gerentes sem mudar o perfil do usuário"
+                    onClick={async () => { if (await post({ action: 'ocultar', userId: l.userId, oculto: true })) router.refresh(); }}>
+                    Ocultar
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => { setErro(null); setHorarioDe(l); }}>
                     <Clock className="h-4 w-4" /> Horário
                   </Button>
@@ -245,6 +250,26 @@ export function ManagerScheduleClient({
                   </Button>
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {podeEditar && (grade.ocultos?.length ?? 0) > 0 && (
+        <div className="space-y-2 rounded-lg border bg-sunken p-3 print:hidden" data-testid="ocultos-da-escala">
+          <p className="text-sm font-semibold text-ink-900">Em treinamento — fora da escala</p>
+          <p className="text-[11px] text-ink-500">
+            Têm usuário de gerente, mas não aparecem na grade, no relatório semanal nem contam como gerente sem folga na meta.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {grade.ocultos!.map((o) => (
+              <span key={o.userId} className="flex items-center gap-2 rounded-lg border bg-surface px-2 py-1 text-sm text-ink-900">
+                {o.name}
+                <Button size="sm" variant="outline" disabled={busy} data-testid="mostrar-na-escala"
+                  onClick={async () => { if (await post({ action: 'ocultar', userId: o.userId, oculto: false })) router.refresh(); }}>
+                  Mostrar de novo
+                </Button>
+              </span>
             ))}
           </div>
         </div>
