@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
 import { parseWeekdays } from '@/lib/manager-schedule';
+import { semOsOcultos } from '@/lib/manager-schedule-ocultos';
 import type { SessionUser } from '@/lib/auth/session';
 import type { GerenteCru } from '@/lib/controle-gerentes';
 
@@ -42,8 +43,9 @@ export async function gerentesPorUnidade(unitIds: string[], de: string, ate: str
   const out = new Map<string, GerenteCru[]>(unitIds.map((id) => [id, []]));
   if (unitIds.length === 0) return out;
 
+  const visiveis = await semOsOcultos();
   const usuarios = await prisma.user.findMany({
-    where: { active: true, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId: { in: unitIds } } } },
+    where: { active: true, ...visiveis, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId: { in: unitIds } } } },
     orderBy: { name: 'asc' },
     select: {
       id: true, name: true,

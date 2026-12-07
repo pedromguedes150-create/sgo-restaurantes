@@ -18,6 +18,7 @@ import { notifyUsers, notifySupervisory } from '@/lib/notifications';
 import { parseWeekdays, daysOfMonth } from '@/lib/manager-schedule';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
 import { motivoValido, podeLancarPropria, podeApagarPropria, type RecusaPropria } from '@/lib/manager-schedule-regras';
+import { semOsOcultos, ocultosDaUnidade } from '@/lib/manager-schedule-ocultos';
 import type { SessionUser } from '@/lib/auth/session';
 import type { CelulaDoGerente, LancamentoDeGerente, LinhaDaGrade, DiaDaGrade, GradeDeGerentes } from '@/lib/manager-schedule-tipos';
 
@@ -63,9 +64,11 @@ export async function getGradeDeGerentes(
   const monthStart = dias[0]?.iso ?? `${year}-${String(month).padStart(2, '0')}-01`;
   const monthEnd = dias[dias.length - 1]?.iso ?? monthStart;
 
+  const visiveis = await semOsOcultos();
   const gerentes = await prisma.user.findMany({
     where: {
       active: true,
+      ...visiveis,
       role: { in: ['MANAGER', 'COORDINATOR'] },
       memberships: { some: { unitId } },
     },
@@ -149,6 +152,7 @@ export async function getGradeDeGerentes(
     lancamentos,
     diasSemGerente: diasOut.filter((d) => d.semGerente).length,
     semHorarioCount: linhas.filter((l) => !l.temHorario).length,
+    ocultos: await ocultosDaUnidade(unitId),
   };
 }
 

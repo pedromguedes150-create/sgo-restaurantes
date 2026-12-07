@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma';
+import { semOsOcultos } from '@/lib/manager-schedule-ocultos';
 import { daysOfMonth } from '@/lib/manager-schedule';
 
 /**
@@ -25,8 +26,10 @@ export async function getManagerLeaveMetaStats(unitId: string, yearMonth: string
   const de = dias[0].iso;
   const ate = dias[dias.length - 1].iso;
 
+  /* Quem está em treinamento (oculto da escala) não conta como gerente sem folga. */
+  const visiveis = await semOsOcultos();
   const gerentes = await prisma.user.findMany({
-    where: { active: true, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId } } },
+    where: { active: true, ...visiveis, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId } } },
     orderBy: { name: 'asc' },
     select: {
       id: true,

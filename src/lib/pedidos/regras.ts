@@ -60,7 +60,7 @@ export const PODE_ATENDER = ['SEPARATOR', 'ADMIN', 'CEO'] as const;
 export const podeAtender = (role: string) => (PODE_ATENDER as readonly string[]).includes(role);
 export const veTudo = (role: string) => role === 'ADMIN' || role === 'CEO';
 
-export const MAX_LINHAS_POR_SETOR = 80;
+export const MAX_LINHAS_POR_SETOR = 300;
 export const MAX_CHARS_POR_LINHA = 200;
 export const MAX_OBSERVACAO = 500;
 
@@ -72,6 +72,26 @@ export function linhasDoTexto(texto: unknown): string[] {
     .filter((l) => l.length > 0)
     .map((l) => l.slice(0, MAX_CHARS_POR_LINHA))
     .slice(0, MAX_LINHAS_POR_SETOR);
+}
+
+/**
+ * O que o teto CORTARIA deste texto (v1.246.0). `linhasDoTexto` apara por segurança,
+ * mas item de pedido não pode sumir calado: quem envia confere por aqui e RECUSA o
+ * pedido, dizendo o setor, em vez de gravar a lista pela metade.
+ */
+export function excessoDoTexto(texto: unknown): { linhasAMais: number; linhasLongas: number } {
+  const todas = String(texto ?? '').split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length > 0);
+  return { linhasAMais: Math.max(0, todas.length - MAX_LINHAS_POR_SETOR), linhasLongas: todas.filter((l) => l.length > MAX_CHARS_POR_LINHA).length };
+}
+
+/** A recusa pronta para a tela: o primeiro setor cujo texto passaria do teto; `null` = tudo cabe. */
+export function recusaPorExcesso(setores: { id: string; name: string }[], textos: Record<string, unknown>): string | null {
+  for (const s of setores) {
+    const e = excessoDoTexto(textos?.[s.id]);
+    if (e.linhasAMais > 0) return `O setor ${s.name} tem ${e.linhasAMais} item(ns) além do limite de ${MAX_LINHAS_POR_SETOR} por setor. Nada foi enviado — divida a lista para nenhum item ficar de fora.`;
+    if (e.linhasLongas > 0) return `O setor ${s.name} tem ${e.linhasLongas} linha(s) com mais de ${MAX_CHARS_POR_LINHA} caracteres. Nada foi enviado — escreva um item por linha.`;
+  }
+  return null;
 }
 
 export interface SetorParaPedido { id: string; name: string; destination: Destino }

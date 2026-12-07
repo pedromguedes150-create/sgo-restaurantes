@@ -5,7 +5,7 @@ import { notifyAdmins, notifyUsers } from '@/lib/notifications';
 import type { SessionUser } from '@/lib/auth/session';
 import type { SectorOrderStatus } from '@prisma/client';
 import {
-  MAX_OBSERVACAO, blocoEditavel, destinosDoPedido, linhasDoTexto, montarBlocos, pedidoEditavel, podeAtender, podeEnviar, proximoStatusDaSecao, rotuloDoDestino, rotuloDosDestinos, statusDoPedido, veTudo,
+  MAX_OBSERVACAO, blocoEditavel, destinosDoPedido, linhasDoTexto, montarBlocos, recusaPorExcesso, pedidoEditavel, podeAtender, podeEnviar, proximoStatusDaSecao, rotuloDoDestino, rotuloDosDestinos, statusDoPedido, veTudo,
   type AcaoNaSecao, type Destino, type SetorParaPedido,
 } from './regras';
 
@@ -73,6 +73,8 @@ export async function enviarPedido(user: SessionUser, input: EnviarPedidoInput, 
   if (!podeEnviar(user.role)) return { ok: false, reason: 'FORBIDDEN' };
   try { assertUnitAccess(user, input.unitId); } catch (e) { if (e instanceof UnitScopeError) return { ok: false, reason: 'FORBIDDEN' }; throw e; }
   const setores = await setoresParaPedido();
+  const excesso = recusaPorExcesso(setores, input.textos ?? {});
+  if (excesso) return { ok: false, reason: 'INVALID', message: excesso };
   const blocos = montarBlocos(setores, input.textos ?? {});
   const note = String(input.observacao ?? '').trim().slice(0, MAX_OBSERVACAO) || null;
   const unit = await prisma.unit.findUnique({ where: { id: input.unitId }, select: { name: true } });
@@ -122,6 +124,8 @@ export async function editarPedido(user: SessionUser, input: EditarPedidoInput, 
   if (!pedidoEditavel(r.status)) return { ok: false, reason: 'ESTADO', message: r.status === 'ATENDIDO' ? 'Este pedido já foi atendido e não pode mais ser alterado.' : 'Este pedido já entrou em separação e não pode mais ser alterado.' };
   const setores = await setoresParaPedido();
   const textos = input.textos ?? {};
+  const excesso = recusaPorExcesso(setores, textos);
+  if (excesso) return { ok: false, reason: 'INVALID', message: excesso };
   const iguais = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   const adicionados: string[] = []; const alterados: string[] = []; const removidos: string[] = [];

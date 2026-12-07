@@ -18,7 +18,7 @@ describe('o texto vira linhas e blocos', () => {
   it('uma linha por item: vazias fora, espaços aparados, teto de linhas e de caracteres', () => {
     expect(linhasDoTexto('  2 cxs   alcatra \n\n1 cx maminha\r\n   \n6 cupim')).toEqual(['2 cxs alcatra', '1 cx maminha', '6 cupim']);
     expect(linhasDoTexto(undefined)).toEqual([]);
-    expect(linhasDoTexto(Array.from({ length: 100 }, (_, i) => `item ${i}`).join('\n'))).toHaveLength(MAX_LINHAS_POR_SETOR);
+    expect(linhasDoTexto(Array.from({ length: MAX_LINHAS_POR_SETOR + 50 }, (_, i) => `item ${i}`).join('\n'))).toHaveLength(MAX_LINHAS_POR_SETOR);
     expect(linhasDoTexto('x'.repeat(500))[0]).toHaveLength(MAX_CHARS_POR_LINHA);
   });
   it('só os setores com linha vão, na ordem do cadastro, cada um com o destino do setor; setor desconhecido é ignorado', () => {

@@ -77,4 +77,6 @@ export interface GradeDeGerentes {
   lancamentos: LancamentoDeGerente[];
   diasSemGerente: number;
   semHorarioCount: number;
+  /** v1.246.0 — em treinamento: têm usuário de gerente, mas ficam fora da escala. */
+  ocultos?: { userId: string; name: string }[];
 }
