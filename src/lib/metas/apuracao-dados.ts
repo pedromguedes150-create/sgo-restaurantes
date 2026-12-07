@@ -7,6 +7,7 @@ import { componentesDaMeta, descontosDaMeta } from '@/lib/metas/componentes';
 import { metaDaUnidade, metaDaUnidadeDoUsuario, metaIndividualDaUnidade } from '@/lib/metas/meta-por-usuario';
 import { modoDaNotaIndividual } from '@/lib/metas/nota-individual';
 import { fatosDaUnidade } from '@/lib/metas/nota-individual-dados';
+import { idsOcultosDaEscala } from '@/lib/manager-schedule-ocultos';
 import { PERFIS_DA_BONIFICACAO } from '@/lib/metas/uso';
 import { montarApuracao, recortarApuracao, type Apuracao, type BaseDaBonificacao, type GerenteBruto, type RecorteDaApuracao } from '@/lib/metas/apuracao';
 
@@ -23,13 +24,15 @@ export async function getApuracao(user: SessionUser, yearMonth: string, opts: { 
   const medeIndividual = modo !== 'DESLIGADA';
   const units = await prisma.unit.findMany({ where: { active: true, ...unitScopeWhere(user, 'id') }, orderBy: { name: 'asc' }, select: { id: true, name: true } });
 
+  /* v1.248.1 — em treinamento (oculto da Escala de gerentes): fora da apuração também. */
+  const emTreinamento = await idsOcultosDaEscala();
   const [metas, membros] = await Promise.all([
     emLotes(units, PARALELO_POR_UNIDADE, async (u) => {
       const [comps, desc, fatos] = await Promise.all([componentesDaMeta(u.id, yearMonth), descontosDaMeta(u.id, yearMonth), medeIndividual ? fatosDaUnidade(u.id, yearMonth) : undefined]);
       return { meta: metaDaUnidade(u.id, u.name, comps, desc.lista), fatos };
     }),
     prisma.unitMembership.findMany({
-      where: { unitId: { in: units.map((u) => u.id) }, user: { active: true, role: { in: PERFIS_DA_BONIFICACAO } } },
+      where: { unitId: { in: units.map((u) => u.id) }, user: { active: true, role: { in: PERFIS_DA_BONIFICACAO }, ...(emTreinamento.length > 0 ? { id: { notIn: emTreinamento } } : {}) } },
       select: { unitId: true, user: { select: { id: true, name: true, role: true } } },
     }),
   ]);

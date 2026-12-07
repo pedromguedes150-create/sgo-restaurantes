@@ -9,6 +9,11 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.248.1 — 2026-12-07 (Apuração sem quem está em treinamento · dispensa visível em Metas)
+
+- **Em treinamento fica fora da bonificação.** Quem foi ocultado na Escala de gerentes (botão "Ocultar") deixa de aparecer também na Apuração da bonificação, no PDF e no Excel de bonificações e nos pontos por gerente — e não divide mais o plantão com os gerentes na nota individual. Para voltar, use "Mostrar de novo" na Escala de gerentes.
+- **A dispensa aparece na tela de Metas.** Ao abrir uma unidade em Metas, abaixo da composição, sai a linha "Não se aplica a esta unidade (fora da conta): …" com o que foi marcado na Configuração da Meta para aquele mês. Assim dá para conferir, unidade por unidade, que o componente saiu da conta.
+
 ## v1.248.0 — 2026-12-07 (Desperdício: "Sem sobra hoje" · Apuração: Excel de bonificações)
 
 - **"Sem sobra hoje".** Em Desperdícios (nas duas abas, Sobras Restaurantes e Sobras Lanchonete), quando o dia ainda não tem lançamento aparece o botão **Sem sobra hoje**. O gerente confirma em dois toques e o dia passa a contar como lançado na meta — sem foto e sem peso, porque não houve o que pesar.

@@ -36,6 +36,13 @@ describe('Escala de gerentes: em treinamento fica fora da escala', () => {
     }
   });
 
+  it('quem está oculto também sai da apuração, dos pontos e do plantão da nota individual (v1.248.1)', () => {
+    expect(readFileSync('src/lib/metas/apuracao-dados.ts', 'utf8')).toMatch(/idsOcultosDaEscala\(\)[\s\S]*id: \{ notIn: emTreinamento \}/);
+    expect(readFileSync('src/lib/metas/pontos-dados.ts', 'utf8')).toContain('id: { notIn: emTreinamento }');
+    expect(readFileSync('src/lib/metas/nota-individual-dados.ts', 'utf8')).toContain('active: true, ...emTreinamento,');
+    expect(readFileSync('src/app/(app)/modulos/metas/page.tsx', 'utf8')).toContain('data-testid="nao-se-aplica-na-unidade"');
+  });
+
   it('a rota aceita a ação e a tela oferece ocultar e mostrar de novo', () => {
     const rota = readFileSync('src/app/api/manager-schedule/route.ts', 'utf8');
     expect(rota).toContain(`b.action === 'ocultar'`);
