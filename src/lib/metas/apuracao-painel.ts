@@ -145,12 +145,38 @@ function medirCom(unidades: UnidadeApurada[], componentesDaRede: number, colunas
 }
 
 /**
+ * TAMANHO DA FOLHA (v1.245.0). "uma-pagina" espreme tudo numa A4 deitada — com
+ * 9 a 12 unidades a letra sai com cerca de 6 pt, boa para ver o conjunto e ruim
+ * para ler. "grande" é o padrão: três cartões por fileira, DUAS fileiras por
+ * página, e a folha continua na página seguinte (o navegador quebra entre as
+ * fileiras, nunca no meio de um cartão).
+ */
+export type TamanhoDoPainel = 'grande' | 'uma-pagina';
+export const lerTamanho = (v: string | undefined | null): TamanhoDoPainel => (v === 'uma' ? 'uma-pagina' : 'grande');
+export const GRANDE = { colunas: 4, colunasComPoucas: 3, cartao: 320, fileirasPorPagina: 2, escalaMaxima: 1.03 } as const;
+
+function medirGrande(unidades: UnidadeApurada[], componentesDaRede: number): MedidaDoPainel {
+  /* Tamanho MEDIANO (pedido do Daniel, 07/12): 4 cartões por fileira; até 3 unidades, 3. */
+  const colunas = unidades.length <= GRANDE.colunasComPoucas ? GRANDE.colunasComPoucas : GRANDE.colunas;
+  const base = medirCom(unidades, componentesDaRede, colunas);
+  const largura = colunas * GRANDE.cartao + (colunas - 1) * MEDIDAS.vao;
+  const fileira = Math.max(0, ...base.linhas);
+  const n = Math.min(GRANDE.fileirasPorPagina, Math.max(1, base.linhas.length));
+  /* A página mais cheia: a primeira (capa + n fileiras) ou a última (n fileiras + bloco da rede). */
+  const blocoDeFileiras = n * (fileira + MEDIDAS.vao);
+  const paginaMaisCheia = Math.max(MEDIDAS.capa + MEDIDAS.vao + blocoDeFileiras, blocoDeFileiras + base.alturaDaRede);
+  const escala = Math.min(GRANDE.escalaMaxima, FOLHA.utilLargura / largura, FOLHA.utilAltura / paginaMaisCheia);
+  return { ...base, largura, escala: Math.round(Math.max(escala, ESCALA_MINIMA) * 1000) / 1000, cabeEmUmaPagina: base.altura * escala <= FOLHA.utilAltura };
+}
+
+/**
  * Em quantas colunas o painel fica MAIOR no papel. As medidas do desenho são
  * fixas, então a escala é a régua: 9 unidades em 5 colunas (2 fileiras) saem
  * com a letra maior do que em 3 colunas (3 fileiras). No empate, menos colunas
  * (cartão mais largo).
  */
-export function medirPainel(a: Pick<Apuracao, 'unidades'>, componentesDaRede: number): MedidaDoPainel {
+export function medirPainel(a: Pick<Apuracao, 'unidades'>, componentesDaRede: number, tamanho: TamanhoDoPainel = 'uma-pagina'): MedidaDoPainel {
+  if (tamanho === 'grande') return medirGrande(a.unidades, componentesDaRede);
   let melhor: MedidaDoPainel | null = null;
   for (let c = FOLHA.colunasMin; c <= FOLHA.colunasMax; c += 1) {
     const m = medirCom(a.unidades, componentesDaRede, c);

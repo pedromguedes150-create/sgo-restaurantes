@@ -16,6 +16,7 @@ import { AjustarValores } from '@/components/metas/ajustar-valores';
 import { RecolherNaApuracao } from '@/components/metas/recolher-na-apuracao';
 import { ApuracaoExecutiva } from '@/components/metas/apuracao-executiva';
 import { ApuracaoPainel } from '@/components/metas/apuracao-painel';
+import { lerTamanho } from '@/lib/metas/apuracao-painel';
 import { AutoPrint } from '@/components/shared/auto-print';
 import { getUnitMonthScore } from '@/lib/tasks/summary';
 import { getLateEntryPenaltyPct } from '@/lib/late-entry';
@@ -46,7 +47,7 @@ function lastMonths(n: number): { value: string; label: string }[] {
   return out;
 }
 
-export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string; foraU?: string; foraG?: string; aj?: string; formato?: string } }) {
+export default async function MetasPage({ searchParams }: { searchParams: { unit?: string; month?: string; aba?: string; base?: string; valor?: string; imprimir?: string; foraU?: string; foraG?: string; aj?: string; formato?: string; folha?: string } }) {
   const user = (await getSessionUser())!;
   const podeVer = await permissaoDeRota(user.role);
   const months = lastMonths(12);
@@ -68,7 +69,7 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
   if (aba === 'apuracao') {
     /* v1.243.0 — APURAÇÃO SALVA POR MÊS: sem nenhuma escolha na URL, a aba abre no que foi salvo para o mês. */
     const salva = await lerApuracaoSalva(ym);
-    if (salva && !CHAVES_DO_ESTADO.some((k) => searchParams[k])) redirect(enderecoDoEstado(ym, salva.estado, { imprimir: searchParams.imprimir === '1' ? '1' : '', formato: searchParams.formato === 'painel' ? 'painel' : '' }));
+    if (salva && !CHAVES_DO_ESTADO.some((k) => searchParams[k])) redirect(enderecoDoEstado(ym, salva.estado, { imprimir: searchParams.imprimir === '1' ? '1' : '', formato: searchParams.formato === 'painel' ? 'painel' : '', folha: searchParams.folha === 'uma' ? 'uma' : '' }));
     const valorCheio = lerValorCheio(searchParams.valor);
     /* v1.241.0 — unidades e gerentes recolhidos (na URL): saem do relatório e de todos os números. */
     const calculada = await getApuracao(user, ym, { base: searchParams.base, valorCheio, foraUnidades: lerRecolhidos(searchParams.foraU), foraGerentes: lerRecolhidos(searchParams.foraG) });
@@ -94,6 +95,9 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
     /* v1.244.0 — PAINEL EM UMA PÁGINA: a mesma apuração (mesmo mês, base e recolhidos) numa A4 deitada.
        A prévia traz o "Recolher" para tirar ou devolver unidades antes de imprimir. */
     if (searchParams.formato === 'painel') {
+      /* v1.245.0 — letra GRANDE por padrão (continua em outras páginas); "?folha=uma" espreme numa página só. */
+      const tamanho = lerTamanho(searchParams.folha);
+      const folha = tamanho === 'uma-pagina' ? 'uma' : undefined;
       return (
         <div className="space-y-4">
           {searchParams.imprimir === '1' && <AutoPrint />}
@@ -102,8 +106,13 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
               <div className="sgo-type-13 font-semibold text-ink-900">Painel da apuração em uma página · {monthLabel}</div>
               <div className="sgo-type-11 text-ink-500">Para tirar ou devolver uma unidade, use “Recolher da apuração” abaixo e toque em Aplicar: os números da rede são refeitos sem ela. Na impressão, escolha “Salvar como PDF”.</div>
             </div>
+            <div className="flex items-center gap-2" data-testid="tamanho-da-folha">
+              <span className="sgo-label">Tamanho</span>
+              <a href={q({ formato: 'painel' })} className={`sgo-btn sgo-btn--sm${tamanho === 'grande' ? ' sgo-btn--primary' : ''}`} data-testid="folha-grande">Letra maior (mais páginas)</a>
+              <a href={q({ formato: 'painel', folha: 'uma' })} className={`sgo-btn sgo-btn--sm${tamanho === 'uma-pagina' ? ' sgo-btn--primary' : ''}`} data-testid="folha-uma">Tudo em uma página</a>
+            </div>
             <a href={q({})} className="sgo-btn" data-testid="voltar-da-folha">Voltar à apuração</a>
-            <a href={q({ formato: 'painel', imprimir: '1' })} className="sgo-btn sgo-btn--primary" data-testid="imprimir-painel"><Printer className="h-3.5 w-3.5" /> Imprimir / salvar PDF</a>
+            <a href={q({ formato: 'painel', folha, imprimir: '1' })} className="sgo-btn sgo-btn--primary" data-testid="imprimir-painel"><Printer className="h-3.5 w-3.5" /> Imprimir / salvar PDF</a>
           </div>
           <RecolherNaApuracao
             key={`${foraU}|${foraG}`}
@@ -112,7 +121,7 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             foraUnidades={apuracao.fora.unidades.map((u) => u.id)}
             foraGerentes={apuracao.fora.gerentes.map((g) => g.id)}
           />
-          <ApuracaoPainel a={apuracao} mesLabel={monthLabel} fora={[...apuracao.fora.unidades.map((u) => shortUnitName(u.name)), ...apuracao.fora.gerentes.map((g) => g.name)]} />
+          <ApuracaoPainel a={apuracao} mesLabel={monthLabel} tamanho={tamanho} fora={[...apuracao.fora.unidades.map((u) => shortUnitName(u.name)), ...apuracao.fora.gerentes.map((g) => g.name)]} />
         </div>
       );
     }
@@ -125,7 +134,7 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
             subtitle={<>Mês {monthLabel}<span className="block"><FamilyTabs active="/modulos/metas" /></span></>}
             tabs={tabs}
             actions={<>
-              <a href={q({ formato: 'painel' })} target="_blank" rel="noreferrer" className="sgo-btn sgo-btn--primary" data-testid="painel-em-uma-pagina"><LayoutGrid className="h-3.5 w-3.5" /> Painel em uma página (PDF)</a>
+              <a href={q({ formato: 'painel' })} target="_blank" rel="noreferrer" className="sgo-btn sgo-btn--primary" data-testid="painel-em-uma-pagina"><LayoutGrid className="h-3.5 w-3.5" /> Painel das unidades (PDF)</a>
               <a href={q({ imprimir: '1' })} target="_blank" rel="noreferrer" className="sgo-btn" data-testid="pdf-da-apuracao"><Printer className="h-3.5 w-3.5" /> PDF para apresentação</a>
             </>}
           />
