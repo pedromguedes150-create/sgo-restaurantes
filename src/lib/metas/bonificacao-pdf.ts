@@ -31,6 +31,19 @@ export function competenciaPorExtenso(ym: string): string {
   const [ano, mes] = ym.split('-');
   return `${MESES[Number(mes) - 1] ?? mes}/${ano}`;
 }
+/**
+ * As linhas da planilha de bonificações (v1.248.0): Nome × Valor a receber, na
+ * mesma ordem e com os mesmos valores do PDF, e a linha do total no fim.
+ * O valor vai como NÚMERO (a planilha soma), não como texto "R$ 435,00".
+ */
+export function linhasDaPlanilhaDeBonificacao(folha: FolhaDeBonificacao): (string | number)[][] {
+  return [['Nome', 'Valor a receber (R$)'], ...folha.linhas.map((l) => [l.name, l.valor] as (string | number)[]), ['TOTAL', folha.total]];
+}
+/** "2026-11" → "Bonificacao_Gerentes_11_2026.xlsx". */
+export function nomeDaPlanilhaDaBonificacao(ym: string): string {
+  const [ano, mes] = ym.split('-');
+  return `Bonificacao_Gerentes_${mes}_${ano}.xlsx`;
+}
 /** "2026-11" → "Bonificacao_Gerentes_11_2026.pdf". */
 export function nomeDoArquivoDaBonificacao(ym: string): string {
   const [ano, mes] = ym.split('-');

@@ -57,7 +57,9 @@ export async function fatosDaUnidade(unitId: string, yearMonth: string): Promise
     Promise.all([
       prisma.wasteEntry.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
       yearMonth < '2026-11' ? [] : prisma.wasteSnackLaunch.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
-    ]).then(([rest, salg]) => [...rest, ...salg]),
+      /* v1.248.0 — "sem sobra" declarado: conta para o dia e para quem declarou. */
+      prisma.wasteNoneDay.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
+    ]).then(([rest, salg, semSobra]) => [...rest, ...salg, ...semSobra]),
     prisma.commandCount.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
     prisma.cashVaultMovement.findMany({ where: { unitId, type: 'COUNT', createdAt: { gte: inicio, lt: fim } }, select: { createdAt: true, createdById: true }, orderBy: { createdAt: 'asc' } }),
     prisma.commandSchedule.count({ where: { unitId, active: true } }),

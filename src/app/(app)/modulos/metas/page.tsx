@@ -207,7 +207,12 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
           a={apuracao}
           mesLabel={monthLabel}
           acaoDaBonificacao={pdfDeBonificacoes
-            ? <a href={pdfDeBonificacoes} download className="sgo-btn sgo-btn--primary" data-testid="pdf-de-bonificacoes"><Download className="h-3.5 w-3.5" /> Baixar PDF de bonificações</a>
+            ? (
+              <span className="flex flex-wrap justify-end gap-2">
+                <a href={`${pdfDeBonificacoes}&formato=xlsx`} download className="sgo-btn" data-testid="excel-de-bonificacoes"><Download className="h-3.5 w-3.5" /> Baixar Excel (nome e valor)</a>
+                <a href={pdfDeBonificacoes} download className="sgo-btn sgo-btn--primary" data-testid="pdf-de-bonificacoes"><Download className="h-3.5 w-3.5" /> Baixar PDF de bonificações</a>
+              </span>
+            )
             : apuracao.gerentes.length > 0 ? <span className="sgo-type-11 text-ink-500" data-testid="pdf-de-bonificacoes-sem-valor">Informe a bonificação com 100% (R$) para baixar o PDF de bonificações.</span> : undefined}
         />
       </div>

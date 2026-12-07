@@ -9,6 +9,14 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.248.0 — 2026-12-07 (Desperdício: "Sem sobra hoje" · Apuração: Excel de bonificações)
+
+- **"Sem sobra hoje".** Em Desperdícios (nas duas abas, Sobras Restaurantes e Sobras Lanchonete), quando o dia ainda não tem lançamento aparece o botão **Sem sobra hoje**. O gerente confirma em dois toques e o dia passa a contar como lançado na meta — sem foto e sem peso, porque não houve o que pesar.
+- A declaração fica no nome de quem declarou, com a hora, e pode ser desfeita no mesmo dia. Se alguém lançar um desperdício depois, a declaração é apagada sozinha. Dia que já tem lançamento não oferece o botão.
+- Na **Conferência**, o dia declarado aparece no mapa com cor própria ("declarado sem sobra"), separado de "não lançou". Dia em branco continua contando como não lançado.
+- Vale para a nota da unidade e para a nota individual. Dia anterior só o Administrador declara, como no lançamento.
+- **Apuração da bonificação — Excel.** Ao lado de "Baixar PDF de bonificações" há o botão **Baixar Excel (nome e valor)**: a mesma lista do PDF (nome e valor a receber, ordem alfabética, total no fim), com o valor como número para somar na planilha. Respeita o que está na tela: valor da bonificação, unidades e gerentes recolhidos e valores ajustados.
+
 ## v1.247.0 — 2026-12-07 (Meta: o que não se aplica a cada unidade)
 
 - **Componente que não se aplica à unidade.** Na Configuração da Meta há um quadro novo, "O que não se aplica a cada unidade". O Administrador escolhe a unidade e marca o que ela não tem (ex.: Igarapé — Comandas e Gestão de Troco; Vespasiano — Gestão de Troco). O componente marcado sai da conta daquela unidade e o peso dele é repartido entre os demais, na mesma proporção.

@@ -73,6 +73,7 @@ export async function POST(req: Request) {
     { unitId, operationalDate, items, observation, evidencePath, entryPhotos: entryPhotos.length ? entryPhotos : undefined },
     requestContext(req),
   );
+  if (result.ok && unitId) await import('@/lib/waste/sem-sobra').then(async (m) => m.limparSemSobra(unitId, operationalDate ?? (await m.diaDeHoje(unitId))));
 
   if (!result.ok) {
     return reasonResponse(REASONS, result.reason);

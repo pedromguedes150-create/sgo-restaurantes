@@ -134,11 +134,13 @@ export async function getWasteCoverage(unitId: string, yearMonth: string): Promi
     const done = await prisma.wasteEntry.count({ where: { unitId, operationalDate: { startsWith: yearMonth } } });
     return cobertura(done, dec);
   }
-  const [rest, salg] = await Promise.all([
+  /* v1.248.0 — o dia DECLARADO "sem sobra" também conta: não houve o que lançar, e alguém disse isso. */
+  const [rest, salg, semSobra] = await Promise.all([
     prisma.wasteEntry.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true } }),
     prisma.wasteSnackLaunch.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true } }),
+    prisma.wasteNoneDay.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true } }),
   ]);
-  const dias = new Set([...rest, ...salg].map((x) => x.operationalDate));
+  const dias = new Set([...rest, ...salg, ...semSobra].map((x) => x.operationalDate));
   return cobertura(dias.size, dec);
 }
 /**

@@ -1,8 +1,9 @@
+import * as XLSX from 'xlsx';
 import { getSessionUser } from '@/lib/auth/session';
 import { guardaDaRota } from '@/lib/permissions/guarda-rota-api';
 import { getApuracao } from '@/lib/metas/apuracao-dados';
 import { aplicarAjustes, lerAjustes, lerRecolhidos, lerValorCheio } from '@/lib/metas/apuracao';
-import { folhaDeBonificacao, gerarPdfDaBonificacao, nomeDoArquivoDaBonificacao } from '@/lib/metas/bonificacao-pdf';
+import { competenciaPorExtenso, folhaDeBonificacao, gerarPdfDaBonificacao, linhasDaPlanilhaDeBonificacao, nomeDaPlanilhaDaBonificacao, nomeDoArquivoDaBonificacao } from '@/lib/metas/bonificacao-pdf';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,25 @@ export async function GET(req: Request) {
     foraUnidades: lerRecolhidos(sp.get('foraU')), foraGerentes: lerRecolhidos(sp.get('foraG')),
   });
   const apuracao = aplicarAjustes(calculada, lerAjustes(sp.get('aj')));
-  const pdf = gerarPdfDaBonificacao({ ym, folha: folhaDeBonificacao(apuracao) });
+  const folha = folhaDeBonificacao(apuracao);
+
+  /* v1.248.0 — a MESMA folha em Excel (`?formato=xlsx`): Nome × Valor a receber, com o total. */
+  if (sp.get('formato') === 'xlsx') {
+    const ws = XLSX.utils.aoa_to_sheet(linhasDaPlanilhaDeBonificacao(folha));
+    ws['!cols'] = [{ wch: 44 }, { wch: 22 }];
+    for (let i = 1; i <= folha.linhas.length + 1; i += 1) { const c = ws[`B${i + 1}`]; if (c) c.z = '#,##0.00'; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, competenciaPorExtenso(ym).replace('/', ' ').slice(0, 31));
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    return new Response(new Uint8Array(buf), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${nomeDaPlanilhaDaBonificacao(ym)}"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+  const pdf = gerarPdfDaBonificacao({ ym, folha });
 
   return new Response(Buffer.from(pdf), {
     headers: {

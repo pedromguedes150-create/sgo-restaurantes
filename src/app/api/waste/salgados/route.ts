@@ -78,6 +78,7 @@ export async function POST(req: Request) {
     });
     const r = await saveSnackDay(user, { unitId, operationalDate, rows: parsedRows, evidencePath, launchId }, ctx);
     if (!r.ok) { const rc = RECUSAS[r.reason]; return NextResponse.json({ error: rc.msg }, { status: rc.status }); }
+    await import('@/lib/waste/sem-sobra').then((m) => m.limparSemSobra(unitId, r.operationalDate));
     return NextResponse.json({ ok: true, total: r.total, totalDoDia: r.totalDoDia, launchId: r.launchId, operationalDate: r.operationalDate });
   }
 

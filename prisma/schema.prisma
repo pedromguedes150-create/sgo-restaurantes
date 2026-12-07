@@ -68,6 +68,7 @@ model Unit {
   commandConfig             UnitCommandConfig?
   commandSequences          CommandSequence[]
   wasteSnackLaunches        WasteSnackLaunch[]
+  wasteNoneDays             WasteNoneDay[]
   commandSchedules          CommandSchedule[]
   commandScheduleExceptions CommandScheduleException[]
   commandCounts             CommandCount[]
@@ -653,6 +654,22 @@ model WasteSnackLaunch {
 
   @@index([unitId, operationalDate])
   @@map("waste_snack_launches")
+}
+
+/// Desperdício — dia DECLARADO "sem sobra" (v1.248.0): não houve o que lançar, e
+/// alguém disse isso. Conta como dia lançado na meta; some se houver lançamento.
+model WasteNoneDay {
+  id              String   @id @default(cuid())
+  unitId          String
+  operationalDate String
+  createdById     String?
+  createdByName   String
+  createdAt       DateTime @default(now())
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, operationalDate])
+  @@map("waste_none_days")
 }
 
 /// Gravidade da ocorrência (🟢🟡🔴⚫) — Módulo 6.
