@@ -25,6 +25,8 @@ function porCobertura(dias: string[], lancados: { dia: string; autor: string | n
 }
 
 export async function fatosDaUnidade(unitId: string, yearMonth: string): Promise<FatosDaUnidade> {
+  /* v1.248.1 — em treinamento (oculto da Escala de gerentes) não conta como gerente de plantão. */
+  const emTreinamento = await import('@/lib/manager-schedule-ocultos').then((m) => m.semOsOcultos());
   const [y, m] = yearMonth.split('-').map(Number);
   const ultimoDia = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const de = `${yearMonth}-01`;
@@ -41,7 +43,7 @@ export async function fatosDaUnidade(unitId: string, yearMonth: string): Promise
 
   const [gerentes, tarefas, desperdicio, comandas, cofre, temProg, temExc, lidos, naoLidos] = await Promise.all([
     prisma.user.findMany({
-      where: { active: true, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId } } },
+      where: { active: true, ...emTreinamento, role: { in: ['MANAGER', 'COORDINATOR'] }, memberships: { some: { unitId } } },
       select: {
         id: true,
         managerWorkSchedule: { select: { weekdays: true } },

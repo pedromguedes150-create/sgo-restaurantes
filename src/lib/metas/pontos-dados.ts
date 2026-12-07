@@ -7,6 +7,7 @@ import { componentesDaMeta, descontosDaMeta } from '@/lib/metas/componentes';
 import { metaDaUnidade, metaDaUnidadeDoUsuario, metaIndividualDaUnidade } from '@/lib/metas/meta-por-usuario';
 import { modoDaNotaIndividual, type ModoIndividual } from '@/lib/metas/nota-individual';
 import { fatosDaUnidade } from '@/lib/metas/nota-individual-dados';
+import { idsOcultosDaEscala } from '@/lib/manager-schedule-ocultos';
 import { PERFIS_DA_BONIFICACAO } from '@/lib/metas/uso';
 import { pontosDaNota, somarPontos, type LinhaDaUnidade, type LinhaDoGerente, type SomaDePontos } from '@/lib/metas/pontos';
 
@@ -32,6 +33,7 @@ export async function getQuadroDePontos(user: SessionUser, yearMonth: string, op
   const unitIds = units.map((u) => u.id);
   const individual = opts.comGerentes && modo === 'OFICIAL';
 
+  const emTreinamento = opts.comGerentes ? await idsOcultosDaEscala() : [];
   const [metas, membros] = await Promise.all([
     emLotes(units, PARALELO_POR_UNIDADE, async (u) => {
       const [comps, desc, fatos] = await Promise.all([componentesDaMeta(u.id, yearMonth), descontosDaMeta(u.id, yearMonth), individual ? fatosDaUnidade(u.id, yearMonth) : undefined]);
@@ -39,7 +41,7 @@ export async function getQuadroDePontos(user: SessionUser, yearMonth: string, op
     }),
     opts.comGerentes
       ? prisma.unitMembership.findMany({
-          where: { unitId: { in: unitIds }, user: { active: true, role: { in: PERFIS_DA_BONIFICACAO } } },
+          where: { unitId: { in: unitIds }, user: { active: true, role: { in: PERFIS_DA_BONIFICACAO }, ...(emTreinamento.length > 0 ? { id: { notIn: emTreinamento } } : {}) } },
           select: { unitId: true, user: { select: { id: true, name: true, role: true } } },
         })
       : [],

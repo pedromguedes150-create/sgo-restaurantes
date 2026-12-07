@@ -237,6 +237,10 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
   const ranking = isAdminView ? quadro.unidades.map((u) => ({ unitId: u.unitId, name: u.unitName, scorePct: u.notaPct })) : [];
   const pontosDaSelecionada = selected ? quadro.unidades.find((u) => u.unitId === selected.id) : undefined;
   const breakdown = selected ? await getMetaBreakdown(selected.id, ym) : [];
+  /* v1.248.1 — o que NÃO SE APLICA à unidade no mês: fora da conta, e dito na tela. */
+  const dispensados = selected
+    ? await Promise.all([import('@/lib/metas/nao-se-aplica'), import('@/lib/metas/nao-se-aplica-regras')]).then(async ([d, r]) => [...(await d.dispensadosDaUnidade(selected.id, ym))].map(r.nomeDoComponente))
+    : [];
   const score = selected ? await getUnitMonthScore(selected.id, ym) : null;
   const lateEntryPct = user.role === 'ADMIN' ? await getLateEntryPenaltyPct() : null;
 
@@ -346,6 +350,11 @@ export default async function MetasPage({ searchParams }: { searchParams: { unit
                     tone={score.scorePct >= 80 ? 'success' : score.scorePct >= 50 ? 'warning' : 'danger'}
                   />
                   <RoscaDaComposicao composicao={composicao} />
+                  {dispensados.length > 0 && (
+                    <p className="mt-2 rounded-lg border border-line bg-sunken px-3 py-2 text-xs text-ink-700" data-testid="nao-se-aplica-na-unidade">
+                      <b>Não se aplica a esta unidade (fora da conta):</b> {dispensados.join(' · ')}. O peso foi repartido entre os demais componentes.
+                    </p>
+                  )}
                 </>
               )}
             </div>
