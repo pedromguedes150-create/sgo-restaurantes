@@ -12,6 +12,9 @@ import { Card, PanelHeader } from '@/components/sgo/panel';
 import { MetaPorModuloClient } from '@/components/metas/meta-por-modulo-client';
 import { HistoricoDeConfiguracoes, CorrecoesDaSupervisao } from '@/components/metas/historico-config';
 import { LargeTitle } from '@/components/layout/page-chrome';
+import { NaoSeAplicaConfig } from '@/components/metas/nao-se-aplica-config';
+import { dispensasParaATela } from '@/lib/metas/nao-se-aplica';
+import { COMPONENTES_DISPENSAVEIS } from '@/lib/metas/nao-se-aplica-regras';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +39,8 @@ export default async function MetaConfigPage() {
     return <p className="text-sm text-ink-500">Restrito à Supervisão/Administração.</p>;
   }
   const ym = mesAtual();
-  const [vig, historico, correcoes] = await Promise.all([carregarConfigDaMeta(ym), historicoDeConfiguracoes(), correcoesDaSupervisao(ym)]);
+  const [vig, historico, correcoes, naoSeAplica] = await Promise.all([carregarConfigDaMeta(ym), historicoDeConfiguracoes(), correcoesDaSupervisao(ym), dispensasParaATela()]);
+  const dispensaveis = COMPONENTES_DISPENSAVEIS.map((c) => ({ ...c, peso: vig.peso(c.key) })).filter((c) => c.peso > 0 && vig.status(c.key) === 'ATIVO');
 
   const valores: Record<string, number> = {
     tasksMeta: vig.peso('TASKS'), wasteMeta: vig.peso('WASTE'), commandsMeta: vig.peso('COMMANDS'), communication: vig.peso('COMMUNICATION'),
@@ -74,6 +78,14 @@ export default async function MetaConfigPage() {
         {futuras.length > 0 && <> <b>{futuras.length} alteração(ões) agendada(s)</b> para meses futuros — veja o histórico abaixo.</>}
       </p>
       <MetaPorModuloClient grupos={grupos} canEdit={user.role === 'ADMIN'} mesAtual={ym} />
+
+      <Card>
+        <PanelHeader title="O que não se aplica a cada unidade" count={naoSeAplica.dispensas.length} icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><ShieldAlert className="h-4 w-4" /></span>} />
+        <div className="p-4">
+          <NaoSeAplicaConfig unidades={naoSeAplica.unidades} componentes={dispensaveis} dispensas={naoSeAplica.dispensas} canEdit={user.role === 'ADMIN'} mesAtual={ym} />
+        </div>
+        <p className="px-4 pb-3 text-xs text-ink-500">v1.247.0 — para a unidade que não tem aquela rotina (lanchonete sem comandas, loja sem cofre). O componente sai da conta só dela e o peso é repartido entre os demais; ninguém ganha nota cheia de graça. Vale de novembro/2026 em diante.</p>
+      </Card>
 
       <Card>
         <PanelHeader title="Parâmetros da auditoria de atestados" icon={<span className="sgo-panel__ic sgo-panel__ic--brand" aria-hidden><Stethoscope className="h-4 w-4" /></span>} />

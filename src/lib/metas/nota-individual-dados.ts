@@ -53,7 +53,11 @@ export async function fatosDaUnidade(unitId: string, yearMonth: string): Promise
       where: { unitId, operationalDate: { startsWith: yearMonth }, status: { in: ['DONE', 'MISSED'] }, template: { entersMeta: true } },
       _count: { _all: true },
     }),
-    prisma.wasteEntry.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
+    /* v1.247.0 — como na nota da unidade (getWasteCoverage): de nov/2026 em diante o lançamento de Salgados também é dia lançado. */
+    Promise.all([
+      prisma.wasteEntry.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
+      yearMonth < '2026-11' ? [] : prisma.wasteSnackLaunch.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
+    ]).then(([rest, salg]) => [...rest, ...salg]),
     prisma.commandCount.findMany({ where: { unitId, operationalDate: { startsWith: yearMonth } }, select: { operationalDate: true, createdById: true } }),
     prisma.cashVaultMovement.findMany({ where: { unitId, type: 'COUNT', createdAt: { gte: inicio, lt: fim } }, select: { createdAt: true, createdById: true }, orderBy: { createdAt: 'asc' } }),
     prisma.commandSchedule.count({ where: { unitId, active: true } }),
