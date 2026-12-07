@@ -9,6 +9,13 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.245.0 — 2026-12-06 (Apuração: painel com letra maior)
+
+- O painel das unidades da Apuração passa a sair com **letra maior (tamanho mediano)** por padrão: quatro unidades por fileira, duas fileiras por página, e a folha continua na página seguinte. Com 9 unidades são 2 páginas; com 12, também 2 ou 3, conforme o número de gerentes.
+- Nada foi tirado: capa, cartão de cada unidade com a análise, e o bloco "Onde a rede ganha e perde pontos" seguem iguais. Um cartão nunca é cortado entre duas páginas.
+- Quem preferir o conjunto todo numa folha só escolhe **Tudo em uma página** na prévia (a letra sai pequena, como antes).
+- O botão na aba passou a se chamar **Painel das unidades (PDF)**.
+
 ## v1.244.0 — 2026-12-06 (Apuração: painel em uma página)
 
 - A aba Apuração da bonificação ganhou o botão **Painel em uma página (PDF)**. Ele abre a rede inteira numa folha A4 deitada: a capa com os números do mês, um cartão por unidade e o bloco "Onde a rede ganha e perde pontos".

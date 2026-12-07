@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { metaDaUnidade, metaDaUnidadeDoUsuario } from '@/lib/metas/meta-por-usuario';
 import { montarApuracao, recortarApuracao, type GerenteBruto } from '@/lib/metas/apuracao';
 import type { ComponenteDaMeta, DescontoDaMeta } from '@/lib/metas/pontuacao';
-import { ESCALA_MINIMA, FOLHA, alturaDoCartao, analiseDaUnidade, destaquesDaRede, larguraDoPainel, medirPainel } from '@/lib/metas/apuracao-painel';
+import { ESCALA_MINIMA, FOLHA, GRANDE, lerTamanho, alturaDoCartao, analiseDaUnidade, destaquesDaRede, larguraDoPainel, medirPainel } from '@/lib/metas/apuracao-painel';
 import { ApuracaoPainel } from '@/components/metas/apuracao-painel';
 
 /**
@@ -98,18 +98,18 @@ describe('Painel da apuração: cabe numa página', () => {
   };
 
   it('escolhe as colunas em que a letra sai maior: 9 unidades em 2 fileiras, não em 3', () => {
-    const nove = medirPainel(rede(9, 6), 3);
+    const nove = medirPainel(rede(9, 6), 3, 'uma-pagina');
     expect(nove).toMatchObject({ colunas: 5, cabeEmUmaPagina: true });
     expect(nove.linhas).toHaveLength(2);
     expect(nove.largura).toBe(larguraDoPainel(5));
     /* Poucas unidades: 3 colunas, cartão largo. */
-    expect(medirPainel(rede(3), 3).colunas).toBe(3);
+    expect(medirPainel(rede(3), 3, 'uma-pagina').colunas).toBe(3);
   });
 
   it('a escala nunca passa da largura nem da altura úteis da A4 deitada', () => {
     for (const n of [1, 6, 9, 12, 15]) {
       const ap = rede(n);
-      const m = medirPainel(ap, 3);
+      const m = medirPainel(ap, 3, 'uma-pagina');
       expect(m.cabeEmUmaPagina).toBe(true);
       expect(m.escala * m.largura).toBeLessThanOrEqual(FOLHA.utilLargura + 1);
       expect(m.escala * m.altura).toBeLessThanOrEqual(FOLHA.utilAltura + 1);
@@ -119,8 +119,47 @@ describe('Painel da apuração: cabe numa página', () => {
   });
 
   it('com unidades demais a folha não espreme abaixo do legível: passa para a segunda página', () => {
-    const m = medirPainel(rede(60, 6), 3);
+    const m = medirPainel(rede(60, 6), 3, 'uma-pagina');
     expect(m).toMatchObject({ cabeEmUmaPagina: false, escala: ESCALA_MINIMA });
+  });
+});
+
+/** v1.245.0 — retorno do Daniel (06/12): "ficou como eu queria, só achei muito pequeno". */
+describe('Painel da apuração: letra grande', () => {
+  const rede = (n: number, gerentes = 4) => {
+    const us = Array.from({ length: n }, (_, i) => metaDaUnidade(`z${i}`, `Unidade ${i}`, comps(80, 20), i % 3 === 0 ? semFolga : []));
+    const gs = us.flatMap((m, i) => Array.from({ length: gerentes }, (_, k) => gerente(`zg${i}-${k}`, `Gerente ${i}-${k}`, m.unitId, m)));
+    return montarApuracao(us, gs, { base: 'UNIDADE', modo: 'DESLIGADA' });
+  };
+
+  it('é o padrão; só "?folha=uma" pede tudo numa página', () => {
+    expect(lerTamanho(undefined)).toBe('grande');
+    expect(lerTamanho('qualquer')).toBe('grande');
+    expect(lerTamanho('uma')).toBe('uma-pagina');
+  });
+
+  it('quatro cartões por fileira e a letra maior do que na página única', () => {
+    const ap = rede(12);
+    const g = medirPainel(ap, 6, 'grande');
+    const u = medirPainel(ap, 6, 'uma-pagina');
+    expect(g.colunas).toBe(4);
+    expect(g.linhas).toHaveLength(3);
+    expect(g.escala).toBeGreaterThan(u.escala * 1.1);
+    expect(g.escala).toBeLessThanOrEqual(GRANDE.escalaMaxima);
+    expect(g.cabeEmUmaPagina).toBe(false);
+  });
+
+  it('cada página leva duas fileiras inteiras: a capa com duas, e duas com o bloco da rede', () => {
+    const ap = rede(12, 6);
+    const g = medirPainel(ap, 6, 'grande');
+    const fileira = Math.max(...g.linhas);
+    expect(g.escala * g.largura).toBeLessThanOrEqual(FOLHA.utilLargura + 1);
+    expect(g.escala * (118 + 10 + 2 * (fileira + 10))).toBeLessThanOrEqual(FOLHA.utilAltura + 1);
+    expect(g.escala * (2 * (fileira + 10) + g.alturaDaRede)).toBeLessThanOrEqual(FOLHA.utilAltura + 1);
+  });
+
+  it('poucas unidades: cabe numa página mesmo na letra grande', () => {
+    expect(medirPainel(rede(3), 3, 'grande')).toMatchObject({ colunas: 3, cabeEmUmaPagina: true });
   });
 });
 
@@ -139,13 +178,16 @@ describe('Painel da apuração: a folha', () => {
     expect(html).toContain('−39 pts');
     expect(html).toContain('@page { size: A4 landscape; margin: 6mm; }');
     expect(html).toContain('data-uma-pagina="sim"');
+    expect(html).toContain('data-tamanho="grande"');
   });
 
   it('a página abre o painel com os mesmos filtros, deixa recolher ali e imprime', () => {
     const pagina = readFileSync('src/app/(app)/modulos/metas/page.tsx', 'utf8');
     expect(pagina).toContain("if (searchParams.formato === 'painel')");
     expect(pagina).toContain('data-testid="painel-em-uma-pagina"');
-    expect(pagina).toContain("q({ formato: 'painel', imprimir: '1' })");
+    expect(pagina).toContain("q({ formato: 'painel', folha, imprimir: '1' })");
+    expect(pagina).toContain('data-testid="folha-grande"');
+    expect(pagina).toContain("q({ formato: 'painel', folha: 'uma' })");
     const bloco = pagina.slice(pagina.indexOf("if (searchParams.formato === 'painel')"), pagina.indexOf('data-testid="pdf-da-apuracao"'));
     expect(bloco).toContain('<RecolherNaApuracao');
     expect(bloco).toContain('<ApuracaoPainel');
@@ -170,7 +212,7 @@ describe('Painel da apuração: a folha', () => {
     const us = nomes.slice(0, n).map((nome, i) => metaDaUnidade(`p${i}`, nome, seis(i + 1), i % 2 ? semFolga : []));
     const gs = us.flatMap((m, i) => Array.from({ length: 3 + (i % 2) }, (_, k) => gerente(`pg${i}-${k}`, ['Cristina Aparecida', 'Marcelo Teles', 'Rodinei José Alves', 'Michelli Cristina'][k], m.unitId, m)));
     const ap = montarApuracao(us, gs, { base: 'UNIDADE', modo: 'DESLIGADA' });
-    const corpo = renderToString(<ApuracaoPainel a={ap} mesLabel="Novembro/2026" fora={n < 12 ? nomes.slice(n) : []} />);
+    const corpo = renderToString(<ApuracaoPainel a={ap} mesLabel="Novembro/2026" tamanho={process.env.PROVA_TAMANHO === 'uma' ? 'uma-pagina' : 'grande'} fora={n < 12 ? nomes.slice(n) : []} />);
     const raiz = ':root{--sgo-ink-900:rgb(26 22 20);--sgo-ink-700:rgb(71 64 60);--sgo-ink-500:rgb(82 76 70);--sgo-line:rgb(232 227 223);--sgo-surface:rgb(255 255 255);--sgo-sunken:rgb(237 233 230);--sgo-brand:rgb(124 26 43);--sgo-on-brand:rgb(255 255 255);--sgo-success:rgb(10 88 50);--sgo-warning:rgb(140 90 0);--sgo-danger:rgb(160 30 30)}*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif}';
     writeFileSync(`${process.env.PROVA_DIR}/painel-${n}.html`, `<!doctype html><html><head><meta charset="utf-8"><style>${raiz}</style></head><body>${corpo}</body></html>`);
   });

@@ -4,7 +4,7 @@ import { formatBRL } from '@/lib/utils';
 import { COR_FAIXA, faixaDaMeta } from '@/lib/metas/graficos';
 import { pontosBR } from '@/lib/metas/pontos';
 import { META_DA_BONIFICACAO, type Apuracao, type UnidadeApurada } from '@/lib/metas/apuracao';
-import { analiseDaUnidade, destaquesDaRede, medirPainel, MEDIDAS as M, type ComponenteDaRede } from '@/lib/metas/apuracao-painel';
+import { analiseDaUnidade, destaquesDaRede, medirPainel, MEDIDAS as M, type ComponenteDaRede, type TamanhoDoPainel } from '@/lib/metas/apuracao-painel';
 
 /**
  * PAINEL DA APURAÇÃO EM UMA PÁGINA (v1.244.0 — pedido do Daniel, 06/12/2026):
@@ -131,10 +131,10 @@ function Destaque({ titulo, tom, itens, valor, rodape, testId }: { titulo: strin
   );
 }
 
-export function ApuracaoPainel({ a, mesLabel, fora = [] }: { a: Apuracao; mesLabel: string; /** Nomes das unidades e gerentes tirados do relatório. */ fora?: string[] }) {
+export function ApuracaoPainel({ a, mesLabel, fora = [], tamanho = 'grande' }: { a: Apuracao; mesLabel: string; /** Nomes das unidades e gerentes tirados do relatório. */ fora?: string[]; /** v1.245.0 — "grande" (padrão, continua em outras páginas) ou tudo numa página. */ tamanho?: TamanhoDoPainel }) {
   const r = a.resumo;
   const d = destaquesDaRede(a.unidades);
-  const m = medirPainel(a, d.componentes.length);
+  const m = medirPainel(a, d.componentes.length, tamanho);
   const base = a.base === 'INDIVIDUAL' ? 'nota individual do gerente' : 'nota da unidade';
   const metade = Math.ceil(d.componentes.length / 2);
   const colunasDeBarras = [d.componentes.slice(0, metade), d.componentes.slice(metade)];
@@ -146,7 +146,7 @@ export function ApuracaoPainel({ a, mesLabel, fora = [] }: { a: Apuracao; mesLab
     ...(r.bonusTotal != null ? [{ rotulo: 'Bonificação apurada', valor: formatBRL(r.bonusTotal), apoio: `de ${formatBRL(r.bonusCheio ?? 0)}` }] : []),
   ];
   return (
-    <div className="overflow-x-auto print:overflow-visible" data-testid="apuracao-painel" data-escala={m.escala} data-colunas={m.colunas} data-uma-pagina={m.cabeEmUmaPagina ? 'sim' : 'nao'}>
+    <div className="overflow-x-auto print:overflow-visible" data-testid="apuracao-painel" data-escala={m.escala} data-colunas={m.colunas} data-uma-pagina={m.cabeEmUmaPagina ? 'sim' : 'nao'} data-tamanho={tamanho}>
       <style>{CSS_IMPRESSAO}</style>
       <div style={{ width: m.largura, zoom: m.escala, fontFamily: 'inherit', color: INK9 }}>
         <section style={{ height: M.capa, padding: '12px 16px', borderRadius: 12, color: 'var(--sgo-on-brand)', background: 'linear-gradient(135deg, var(--sgo-brand) 0%, color-mix(in srgb, var(--sgo-brand) 72%, var(--sgo-ink-900)) 100%)', overflow: 'hidden', ...imprime }} data-testid="painel-capa">
