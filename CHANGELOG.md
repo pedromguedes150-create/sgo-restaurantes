@@ -9,6 +9,11 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.249.1 — 2026-12-08 (Vagas: aviso na tela inicial para aprovar ou devolver)
+- Em **"Precisa da sua atenção"**, quem aprova vagas (Supervisor/Coordenador) vê **"N solicitação(ões) de vaga aguardando a sua aprovação"**, com há quanto tempo espera a mais antiga e o botão que leva à lista já filtrada. Passou do prazo de 1 dia útil, o aviso fica **crítico** e sobe para o topo.
+- Também avisa **currículo novo para avaliar** (supervisor) e **vaga devolvida para ajuste** (gerente).
+- Respeita o alcance de unidades do usuário e a unidade escolhida no cabeçalho.
+
 ## v1.249.0 — 2026-12-08 (Solicitação de Vagas: a lista diz onde a vaga está sem abrir)
 - **Lista em cartões, igual no computador e no celular** (a tabela saiu): cada vaga mostra o código, **com quem está** ("Com o supervisor", "Com o RH", "Com o gerente", "Concluída"), a **trilha de 7 fases** (Pedido · Aprovação · RH recebeu · Seleção · Entrevista · Admissão · Contratado) com a atual marcada, o quadro **"Agora"** (etapa, há quanto tempo, de quem se espera o quê, candidato e alertas) e a **triagem dos currículos** em selos ("1 Aprovado", "1 Reprovado", "1 Aguardando o supervisor").
 - **"Ver etapas e currículos"** abre, na própria lista, as 11 etapas com data e cada currículo com a situação e a observação do RH — sem sair da tela. "Abrir vaga" segue levando ao detalhe.
