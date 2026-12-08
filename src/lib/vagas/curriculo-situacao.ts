@@ -85,6 +85,19 @@ export function resumoDosCurriculos(curriculos: CurriculoDTO[], vaga: Pick<VagaD
   return { total: vivos.length, porRotulo, texto: `Currículos (${vivos.length})${porRotulo.length ? `: ${porRotulo.map((x) => `${x.n} ${x.rotulo}`).join(' · ')}` : ''}` };
 }
 
+/** v1.249.0 — os currículos da vaga agrupados pela situação, com o tom do selo (a "triagem" na lista). */
+export function triagemDosCurriculos(curriculos: CurriculoDTO[], vaga: Pick<VagaDTO, 'status' | 'rhChegouEm' | 'rhEnvioSituacao' | 'rhEnvioAcao'>): { rotulo: string; tom: Tom; n: number }[] {
+  const m = new Map<string, { rotulo: string; tom: Tom; n: number }>();
+  for (const c of curriculos) {
+    if (c.removido) continue;
+    const s = seloDoCurriculo(c, vaga);
+    const g = m.get(s.rotulo);
+    if (g) g.n++;
+    else m.set(s.rotulo, { rotulo: s.rotulo, tom: s.tom, n: 1 });
+  }
+  return [...m.values()];
+}
+
 /** Currículos que contam como "o gerente mandou": vivos e não recusados pelo supervisor. */
 export function curriculosDoGerente(curriculos: CurriculoDTO[]): CurriculoDTO[] {
   return curriculos.filter((c) => !c.removido && c.fluxo !== 'RECUSADO');

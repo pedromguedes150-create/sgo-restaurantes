@@ -103,6 +103,46 @@ export function posicaoDaVaga(v: VagaDTO): Posicao {
   return { etapa, nome: e(etapa), estado, desde, aguardando };
 }
 
+/* ───────────────────────── as fases (a trilha da lista) ───────────────────────── */
+
+/**
+ * v1.249.0 — As 11 etapas agrupadas em 7 FASES com nome, para a lista dizer
+ * onde a vaga está sem abrir o detalhe. É só leitura da MESMA posição.
+ */
+export const FASES = [
+  { chave: 'PEDIDO', nome: 'Pedido', de: 1, ate: 1 },
+  { chave: 'APROVACAO', nome: 'Aprovação', de: 2, ate: 2 },
+  { chave: 'RH', nome: 'RH recebeu', de: 3, ate: 5 },
+  { chave: 'SELECAO', nome: 'Seleção', de: 6, ate: 7 },
+  { chave: 'ENTREVISTA', nome: 'Entrevista', de: 8, ate: 9 },
+  { chave: 'ADMISSAO', nome: 'Admissão', de: 10, ate: 10 },
+  { chave: 'CONTRATADO', nome: 'Contratado', de: 11, ate: 11 },
+] as const;
+export type SituacaoDaFase = 'feita' | 'atual' | 'parada' | 'cancelada' | 'pendente';
+export interface FaseDaVaga { chave: string; nome: string; situacao: SituacaoDaFase }
+
+export function fasesDaVaga(p: Posicao): FaseDaVaga[] {
+  return FASES.map((f) => {
+    if (p.estado === 'concluida' || f.ate < p.etapa) return { chave: f.chave, nome: f.nome, situacao: 'feita' };
+    if (p.etapa >= f.de && p.etapa <= f.ate) {
+      return { chave: f.chave, nome: f.nome, situacao: p.estado === 'cancelada' ? 'cancelada' : p.estado === 'normal' ? 'atual' : 'parada' };
+    }
+    return { chave: f.chave, nome: f.nome, situacao: 'pendente' };
+  });
+}
+
+/** "Com o RH", "Com o supervisor"… — com quem a vaga está agora, em duas palavras. */
+export function comQuemEsta(p: Posicao): { texto: string; tom: 'brand' | 'danger' | 'success' | 'neutral' } {
+  if (p.estado === 'concluida') return { texto: 'Concluída', tom: 'success' };
+  if (p.estado === 'cancelada') return { texto: 'Cancelada', tom: 'neutral' };
+  const quem = p.aguardando?.quem ?? '';
+  const artigo = quem === 'RH' || quem === 'SGO' ? `Com o ${quem}` : quem === 'Supervisor' ? 'Com o supervisor' : quem === 'Gerente' ? 'Com o gerente' : quem ? `Com ${quem}` : p.nome;
+  return { texto: artigo, tom: p.estado === 'normal' ? 'brand' : 'danger' };
+}
+
+/** O título do momento: o estado quando ele manda, senão o nome da etapa. */
+export const tituloDoMomento = (p: Posicao) => (p.estado === 'cancelada' ? 'Cancelada' : p.estado === 'devolvida' ? 'Devolvida para ajuste' : p.estado === 'nao-chegou' ? 'Não chegou ao RH' : p.nome);
+
 /* ───────────────────────── alertas ───────────────────────── */
 
 export type Nivel = 'ambar' | 'vermelho';
