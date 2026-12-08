@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, back: () => {} }), usePathname: () => '/modulos/vagas', useSearchParams: () => new URLSearchParams() }));
 
-import { alertasDaVaga, caminhoDaVaga, cartoesDaLista, casaComABusca, duracao, ETAPAS, filtroPadrao, foraDoPrazo, ordenarVagas, passaNoFiltro, posicaoDaVaga, prazoDeUmDiaUtil } from '@/lib/vagas/acompanhamento';
+import { alertasDaVaga, caminhoDaVaga, cartoesDaLista, casaComABusca, duracao, ETAPAS, filtroPadrao, foraDoPrazo, ordenarVagas, passaNoFiltro, posicaoDaVaga, prazoDeUmDiaUtil, fasesDaVaga, comQuemEsta } from '@/lib/vagas/acompanhamento';
 import { montarPainel, noPeriodo, quemTrouxe } from '@/lib/vagas/painel';
 import { horaDeLembrar } from '@/lib/vagas/rotina';
 import { ListaDeVagas } from '@/components/vagas/lista-vagas';
@@ -183,14 +183,33 @@ describe('painel', () => {
 describe('telas e permissões', () => {
   it('a lista mostra os cartões, o selo "Sem currículo · CapacitaRH" e a barra das etapas', () => {
     const h = renderToString(<ListaDeVagas vagas={[vaga(), noRh({ codigoRh: 'RH-77', prioridade: 'URGENTE' })]} aprovador={false} agoraISO={AGORA.toISOString()} unidades={[{ id: 'u1', name: 'Unidade Centro' }]} />);
-    for (const id of ['cartao-aguardando', 'cartao-devolvidas', 'cartao-no-rh', 'cartao-atencao', 'cartao-concluidas', 'linha-da-vaga', 'cartao-da-vaga', 'barra-de-andamento', 'selo-sem-curriculo']) expect(h, id).toContain(`data-testid="${id}"`);
+    for (const id of ['cartao-aguardando', 'cartao-devolvidas', 'cartao-no-rh', 'cartao-atencao', 'cartao-concluidas', 'cartao-da-vaga', 'trilha-de-fases', 'com-quem-esta', 'andamento', 'ver-etapas', 'abrir-vaga', 'selo-sem-curriculo']) expect(h, id).toContain(`data-testid="${id}"`);
     expect(h).toContain('RH-77');
     expect(h).toContain('Urgente');
     expect(h).toContain('Aguardando — ');
   });
+  it('a trilha da lista: 7 fases com nome, a atual marcada, e com quem a vaga está (v1.249.0)', () => {
+    const pendente = fasesDaVaga(posicaoDaVaga(vaga()));
+    expect(pendente.map((f) => f.nome)).toEqual(['Pedido', 'Aprovação', 'RH recebeu', 'Seleção', 'Entrevista', 'Admissão', 'Contratado']);
+    expect(pendente.map((f) => f.situacao)).toEqual(['feita', 'atual', 'pendente', 'pendente', 'pendente', 'pendente', 'pendente']);
+    expect(comQuemEsta(posicaoDaVaga(vaga()))).toEqual({ texto: 'Com o supervisor', tom: 'brand' });
+    const noRhAgora = posicaoDaVaga(noRh());
+    expect(fasesDaVaga(noRhAgora).find((f) => f.situacao === 'atual')?.chave).toBe('RH');
+    expect(comQuemEsta(noRhAgora).texto).toBe('Com o RH');
+    const devolvida = posicaoDaVaga(vaga({ status: 'DEVOLVIDA', decididoEm: ha(1) }));
+    expect(fasesDaVaga(devolvida)[1].situacao).toBe('parada');
+    expect(comQuemEsta(devolvida)).toEqual({ texto: 'Com o gerente', tom: 'danger' });
+    expect(fasesDaVaga(posicaoDaVaga(noRh({ status: 'CONCLUIDA' }))).every((f) => f.situacao === 'feita')).toBe(true);
+  });
+  it('a lista não tem mais tabela escondida no celular: um cartão por vaga em qualquer largura', () => {
+    const h = renderToString(<ListaDeVagas vagas={[vaga()]} aprovador={false} agoraISO={AGORA.toISOString()} unidades={[{ id: 'u1', name: 'Unidade Centro' }]} />);
+    expect(h).not.toContain('<table');
+    expect(h.match(/data-testid="cartao-da-vaga"/g)).toHaveLength(1);
+    expect(h).toContain('Com o supervisor');
+  });
   it('o painel mostra os cartões, os tempos e a tabela por unidade', () => {
     const h = renderToString(<PainelDeVagas p={montarPainel([vaga(), noRh()], AGORA)} />);
-    for (const id of ['painel-de-vagas', 'painel-solicitacoes', 'painel-tempos', 'painel-por-unidade']) expect(h, id).toContain(`data-testid="${id}"`);
+    for (const id of ['painel-de-vagas', 'painel-solicitacoes', 'painel-funil', 'painel-tempos', 'painel-por-unidade']) expect(h, id).toContain(`data-testid="${id}"`);
   });
   it('três permissões: ver, pedir e — em linha própria — aprovar (Supervisor e Coordenador)', () => {
     expect(MODULES.find((m) => m.key === 'VAGAS')).toMatchObject({ nav: '/modulos/vagas' });
