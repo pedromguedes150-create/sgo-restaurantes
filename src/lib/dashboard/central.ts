@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/db/prisma';
+import { resumoDeVagasNoInicio } from '@/lib/vagas/rotina';
+import { RESUMO_VAZIO, avisosDeVagasNoInicio } from '@/lib/vagas/inicio';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
 import { ehTipoFixo } from '@/lib/waste/tipos';
 import { competenciaDeHoje, emNumero, emReal, rotuloDaCompetencia } from '@/lib/ticket-media/calculo';
@@ -92,7 +94,7 @@ export async function getCentralDaRede(user: SessionUser, unitIds: string[] | un
   const { de, ate } = mesCorrente(hoje);
   const soDaUnidade = unitIds && unitIds.length === 1 ? unitIds[0] : undefined;
 
-  const [overviews, occ, divergencias, cancelamentos, aprovar, freelas, unidadesDaRede, oleoDoMes, desperdicioDoMes, salgadosDoMes, ticket] = await Promise.all([
+  const [overviews, occ, divergencias, cancelamentos, aprovar, freelas, unidadesDaRede, oleoDoMes, desperdicioDoMes, salgadosDoMes, ticket, vagas] = await Promise.all([
     getUnitsOverview(user, hoje),
     getOccurrenceSummary(user, soDaUnidade ? { unitId: soDaUnidade } : {}),
     getOpenDivergenceCount(user),
@@ -113,6 +115,8 @@ export async function getCentralDaRede(user: SessionUser, unitIds: string[] | un
       select: { quantity: true },
     }),
     resumoParaODashboard(user, { competencia: competenciaDeHoje(hoje), unitIds }),
+    // Aviso nunca derruba a tela inicial: falhou, fica sem a linha de vagas.
+    resumoDeVagasNoInicio(user, soDaUnidade, hoje).catch(() => RESUMO_VAZIO),
   ]);
 
   const visiveis = soDaUnidade ? overviews.filter((o) => o.unit.id === soDaUnidade) : overviews;
@@ -315,6 +319,9 @@ export async function getCentralDaRede(user: SessionUser, unitIds: string[] | un
       href: '/modulos/pagamentos',
     });
   }
+
+  // v1.249.1 — vagas: o supervisor vê o que espera a aprovação ou a recusa dele.
+  alertas.unshift(...avisosDeVagasNoInicio(vagas));
 
   const ordem: Record<Gravidade, number> = { critico: 0, atencao: 1, ok: 2 };
   alertas.sort((a, b) => ordem[a.gravidade] - ordem[b.gravidade]);
