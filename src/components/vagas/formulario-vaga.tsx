@@ -26,10 +26,10 @@ const AREA = 'w-full rounded-control border border-line-strong bg-surface px-3 p
 interface Linha extends PessoaDaVaga { cargoLivre: boolean; escalaLivre: boolean; substituiLivre: boolean }
 const vazia = (hoje: string): Linha => ({ cargo: '', motivo: '', substituiNome: '', substituiColaboradorId: '', escala: '', horario: '', inicioDesejado: hoje, requisitos: '', observacao: '', cargoLivre: false, escalaLivre: false, substituiLivre: false });
 
-export function FormularioVaga({ modo, apoio, hoje, vaga }: { modo: Modo; apoio: Apoio; hoje: string; vaga?: VagaDTO }) {
+export function FormularioVaga({ modo, apoio, hoje, vaga, unidadeInicial }: { modo: Modo; apoio: Apoio; hoje: string; vaga?: VagaDTO; /** Vinda do Quadro Ideal: a unidade já escolhida (só vale se estiver no alcance). */ unidadeInicial?: string }) {
   const router = useRouter();
   const umaUnidade = apoio.unidades.length === 1;
-  const [unitId, setUnitId] = useState(vaga?.unitId ?? (umaUnidade ? apoio.unidades[0].id : ''));
+  const [unitId, setUnitId] = useState(vaga?.unitId ?? (umaUnidade ? apoio.unidades[0].id : apoio.unidades.some((u) => u.id === unidadeInicial) ? unidadeInicial! : ''));
   const [prioridade, setPrioridade] = useState(vaga?.prioridade === 'URGENTE' ? 'URGENTE' : 'NORMAL');
   const [linhas, setLinhas] = useState<Linha[]>(() => vaga
     ? vaga.posicoes.map((p) => ({ ...p, substituiNome: p.substituiNome ?? '', substituiColaboradorId: p.substituiColaboradorId ?? '', requisitos: p.requisitos ?? '', observacao: p.observacao ?? '', cargoLivre: Boolean(p.cargo) && !apoio.cargos.includes(p.cargo), escalaLivre: Boolean(p.escala) && !ESCALAS.includes(p.escala), substituiLivre: Boolean(p.substituiNome) && !p.substituiColaboradorId }))

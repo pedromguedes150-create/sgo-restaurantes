@@ -19,6 +19,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { LargeTitle } from '@/components/layout/page-chrome';
 import { saudeAtual } from '@/lib/monitor/saude';
 import { LIMITES } from '@/lib/monitor/saude-regras';
+import { foraDoSgo, leituraDaOcupacao, ocupacaoSemEsperar, tamanho } from '@/lib/monitor/ocupacao';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,7 @@ export default async function IntegracoesPage() {
   ]);
   const filaProblemas = fila.erros + fila.esgotados + fila.parados;
   const saude = await saudeAtual().catch(() => null);
+  const ocupacao = ocupacaoSemEsperar();
   const ST = { PROCESSED: { label: 'Processado', tone: 'success' as const }, RECEIVED: { label: 'Recebido', tone: 'medium' as const }, ERROR: { label: 'Erro', tone: 'critical' as const } };
 
   return (
@@ -80,6 +82,32 @@ export default async function IntegracoesPage() {
             {saude.alertas.map((a) => (
               <p key={a.chave} className={`rounded-md p-2 text-sm ${a.nivel === 'CRITICO' ? 'bg-danger/10 text-danger' : 'bg-warning-bg text-warning'}`}><b>{a.titulo}.</b> {a.texto}</p>
             ))}
+            <div className="rounded-card bg-sunken p-3" data-testid="ocupacao-do-sgo">
+              <p className="text-sm font-semibold text-ink-900">O que ocupa o disco</p>
+              {!ocupacao ? (
+                <p className="mt-1 text-xs text-ink-500">Medindo o banco e a pasta de arquivos… recarregue esta página em alguns segundos.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-xs text-ink-700">{leituraDaOcupacao(ocupacao)}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    <div><p className="text-xs text-ink-500">Banco do SGO</p><p className="font-semibold tabular-nums text-ink-900">{tamanho(ocupacao.banco)}</p></div>
+                    <div><p className="text-xs text-ink-500">Fotos e anexos</p><p className="font-semibold tabular-nums text-ink-900">{tamanho(ocupacao.arquivos)}{ocupacao.parcial ? ' (parcial)' : ''}</p><p className="text-xs text-ink-500">{ocupacao.quantidadeDeArquivos} arquivo(s)</p></div>
+                    <div><p className="text-xs text-ink-500">Arquivos novos</p><p className="font-semibold tabular-nums text-ink-900">{tamanho(ocupacao.arquivos24h)} em 24 h</p><p className="text-xs text-ink-500">{tamanho(ocupacao.arquivos7d)} em 7 dias</p></div>
+                    <div><p className="text-xs text-ink-500">Fora do SGO</p><p className="font-semibold tabular-nums text-ink-900">{tamanho(foraDoSgo(ocupacao))}</p><p className="text-xs text-ink-500">Docker, cópias de segurança, outra plataforma</p></div>
+                  </div>
+                  {(ocupacao.pastas.length > 0 || ocupacao.tabelas.length > 0) && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-brand">Ver pastas e maiores tabelas</summary>
+                      <ul className="mt-1 space-y-0.5 text-xs text-ink-700">
+                        {ocupacao.pastas.map((x) => <li key={x.nome} className="flex justify-between gap-3"><span>{x.nome} · {x.arquivos} arquivo(s)</span><b className="tabular-nums text-ink-900">{tamanho(x.bytes)}</b></li>)}
+                        {ocupacao.tabelas.map((x) => <li key={x.nome} className="flex justify-between gap-3"><span>Tabela <code>{x.nome}</code></span><b className="tabular-nums text-ink-900">{tamanho(x.bytes)}</b></li>)}
+                      </ul>
+                    </details>
+                  )}
+                  <p className="mt-1 text-xs text-ink-500">Medido às {new Date(ocupacao.em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}; refeito a cada 30 minutos.</p>
+                </>
+              )}
+            </div>
             <p className="text-xs text-ink-500">
               Medido de 2 em 2 minutos. Os Administradores são avisados (sino e celular) quando o disco passa de {LIMITES.discoAtencao}%, a memória de {LIMITES.memoriaAtencao}%,
               as conexões de {LIMITES.conexoesAtencao}% ou o banco fica lento {LIMITES.repeticoes} medições seguidas. Se o servidor cair de vez ele não consegue avisar:

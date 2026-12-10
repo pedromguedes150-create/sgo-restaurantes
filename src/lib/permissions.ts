@@ -129,6 +129,9 @@ const BASE: ModuleDef[] = [
   /* Solicitação de Vagas (v1.227.0) — o padrão do grupo, igual ao do SGO dos postos.
      Ver = ver · Editar = pedir, corrigir e anexar · a linha de baixo = aprovar (sem herança). */
   { key: 'VAGAS', label: 'Solicitação de Vagas', nav: '/modulos/vagas' },
+  /* Quadro Ideal de Funcionários (v1.250.0) — ideal × atual (RH) × vagas, por unidade e função.
+     Só consulta: quem ALTERA o quadro e o limite é ADMIN/CEO, conferido na lib. */
+  { key: 'QUADRO_IDEAL', label: 'Quadro Ideal de Funcionários', nav: '/modulos/quadro-ideal' },
   { key: 'VAGAS_APPROVE', label: 'Solicitação de Vagas — aprovar, devolver, editar e avaliar currículo', parent: 'VAGAS' },
 
   /* Pedidos de serviço (v1.233.0) — Manutenção, TI e Meio ambiente: o SGO manda ao sistema da área e mostra o andamento.
@@ -297,6 +300,7 @@ export const RESTRICTED_DEFAULT: Record<string, Role[]> = {
   TRAINING_PANEL: ['SUPERVISOR'], // acompanhamento de treinamentos da rede: gestão (Admin/CEO sempre); o gerente segue no quadro da unidade
   RESUMES: ['MANAGER', 'COORDINATOR', 'SUPERVISOR'], // currículos: quem opera a unidade encaminha; Admin/CEO sempre
   VAGAS: ['MANAGER', 'COORDINATOR', 'SUPERVISOR'], // vagas: quem opera a unidade pede e acompanha
+  QUADRO_IDEAL: ['MANAGER', 'COORDINATOR', 'SUPERVISOR'], // quadro ideal: quem opera a unidade consulta a sua; Admin/CEO veem a rede e alteram
   VAGAS_APPROVE: ['SUPERVISOR', 'COORDINATOR'], // aprovar é linha própria: o gerente não herda (decisão do Daniel, 26/11/2026: Supervisor e Coordenador)
   SERVICE_REQUESTS: ['MANAGER', 'COORDINATOR', 'SUPERVISOR'], // pedidos de serviço: quem opera a unidade pede e acompanha; Admin/CEO sempre
   RH_DEMANDS: ['MANAGER', 'COORDINATOR', 'SUPERVISOR'], // demanda ao RH: quem opera a unidade pede; Admin/CEO sempre

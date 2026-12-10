@@ -104,6 +104,10 @@ export default async function PessoasModulePage({ searchParams }: { searchParams
                 </Link>
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line p-3">
+              <a href="/api/people/colaboradores/export" className="sgo-btn sgo-btn--sm" data-testid="baixar-colaboradores">Baixar relação de colaboradores (Excel)</a>
+              <span className="text-xs text-ink-500">Ativos por unidade, com CPF, função, matrícula e admissão. Sem Centro de Distribuição e Produtos.</span>
+            </div>
           </Card>
         )}
         abas={abasDePessoas}

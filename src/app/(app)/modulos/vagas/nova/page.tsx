@@ -8,7 +8,7 @@ import { diaBR } from '@/lib/vagas/acompanhamento';
 
 export const dynamic = 'force-dynamic';
 
-export default async function NovaVagaPage() {
+export default async function NovaVagaPage({ searchParams }: { searchParams?: { unidade?: string } }) {
   const user = (await getSessionUser())!;
   const perm = await permissoesDeVagas(user);
   if (!perm.pedir) return <p className="text-sm text-ink-500">Você não tem permissão para pedir vaga.</p>;
@@ -20,7 +20,7 @@ export default async function NovaVagaPage() {
       <LargeTitle title="Nova vaga" subtitle="Uma linha por pessoa. O supervisor aprova em até 1 dia útil e o SGO envia ao RH." />
       {apoio.unidades.length === 0
         ? <p className="text-sm text-ink-500">Você não está vinculado a nenhuma unidade ativa.</p>
-        : <FormularioVaga modo="nova" apoio={apoio} hoje={hoje} />}
+        : <FormularioVaga modo="nova" apoio={apoio} hoje={hoje} unidadeInicial={searchParams?.unidade} />}
     </div>
   );
 }
