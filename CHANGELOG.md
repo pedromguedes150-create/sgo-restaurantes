@@ -9,6 +9,16 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.250.0 — 2026-12-08 (Quadro Ideal de Funcionários)
+- **Tela nova em Pessoas → Afastamentos e RH → Quadro Ideal de Funcionários**: um cartão compacto por unidade com o quadro ideal, o quadro atual (colaboradores ativos do RH), o déficit ou excedente, a ocupação em %, as vagas em andamento e quantas ainda podem ser pedidas. Verde = completo · vermelho = déficit · amarelo = excedente · cinza = unidade sem quadro.
+- **No topo**: o consolidado da rede e o **limite de vagas autorizadas (50)** — descontadas as vagas em andamento e as contratações concluídas desde o início do ciclo.
+- **Clique no cartão**: detalhe por função (ideal × atual × em andamento × falta pedir), os colaboradores ativos de cada função, quem está fora do quadro (vigia, motorista…) e o botão **Solicitar vaga**, que abre a Solicitação de Vagas já na unidade.
+- **Oportunidades de remanejamento**: onde uma unidade com excedente tem gente da mesma função que falta em outra. É sugestão — nada é movido.
+- **Base inicial da planilha de escalas de dezembro/2026**: a administração carrega com um botão (só preenche unidade ainda sem quadro) e ajusta função a função. **Só Administrador e CEO** alteram o quadro ideal, o limite e o ciclo; tudo vai para a Auditoria.
+- **Saúde do servidor → "O que ocupa o disco"** (APIs & Integrações): tamanho do banco do SGO, das fotos e anexos, quanto entrou em 24 h e em 7 dias, e quanto do disco está FORA do SGO (Docker, cópias de segurança, a outra plataforma) — para saber onde limpar sem precisar entrar no servidor.
+- **Pessoas → "Baixar relação de colaboradores (Excel)"**: os colaboradores ativos por unidade, com CPF, função, matrícula e admissão — sem Centro de Distribuição e Produtos. O CPF sai completo para Administrador, CEO, Supervisão e Financeiro; cada download fica na Auditoria.
+- Nada é cadastrado de novo: o quadro atual vem do RH (o cargo do RH é alocado na função do quadro) e as vagas vêm da Solicitação de Vagas.
+
 ## v1.249.1 — 2026-12-08 (Vagas: aviso na tela inicial para aprovar ou devolver)
 - Em **"Precisa da sua atenção"**, quem aprova vagas (Supervisor/Coordenador) vê **"N solicitação(ões) de vaga aguardando a sua aprovação"**, com há quanto tempo espera a mais antiga e o botão que leva à lista já filtrada. Passou do prazo de 1 dia útil, o aviso fica **crítico** e sobe para o topo.
 - Também avisa **currículo novo para avaliar** (supervisor) e **vaga devolvida para ajuste** (gerente).

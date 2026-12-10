@@ -72,6 +72,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   /* v1.227.0 — Solicitação de Vagas: pedir é 'editar'; nas ações da vaga a porta é 'ver' e a lib
      confere QUEM pode o quê (dono × aprovador, por situação) — quem só aprova também passa. */
   '/api/vagas': { modulo: 'VAGAS', exigir: 'editar' },
+  /* v1.250.0 — Quadro Ideal: a porta é 'ver'; quem altera (ADMIN/CEO) é conferido na lib. */
+  '/api/quadro-ideal': { modulo: 'QUADRO_IDEAL', exigir: 'ver' },
   '/api/vagas/[id]': { modulo: 'VAGAS', exigir: 'ver' },
   '/api/vagas/[id]/curriculo/[cid]': { modulo: 'VAGAS', exigir: 'ver' },
 
@@ -157,6 +159,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/hora-extra/vinculo': { modulo: 'HORA_EXTRA', exigir: 'editar' },
   '/api/people/payouts': { modulo: 'PEOPLE_PAYOUTS', exigir: 'editar' },
   '/api/people/payouts/export': { modulo: 'PEOPLE_PAYOUTS', exigir: 'ver' },
+  /* v1.250.0 — relação de colaboradores ativos em Excel: quem vê a aba Colaboradores baixa (CPF mascarado por perfil na rota). */
+  '/api/people/colaboradores/export': { modulo: 'PEOPLE_TAB_STAFF', exigir: 'ver' },
   '/api/comissao/apuracao': { modulo: 'COMMISSION', exigir: 'editar' },
   '/api/comissao/colaboradores': { modulo: 'COMMISSION', exigir: 'editar' },
   '/api/comissao/config': { modulo: 'CONFIG_COMMISSION', exigir: 'editar' },
