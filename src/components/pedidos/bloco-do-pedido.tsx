@@ -33,7 +33,7 @@ export function BlocoDoSetor({ secao, acoes, acaoDaLinha, mostrarLinha }: { seca
         </span>
       </div>
       <ol className="list-decimal space-y-0.5 px-8 py-2 text-sm text-ink-900">
-        {secao.lines.map((l, i) => (mostrarLinha && !mostrarLinha(l) ? null : <li key={i} value={i + 1} className="break-inside-avoid break-words">{l}{acaoDaLinha?.(secao, i)}</li>))}
+        {secao.lines.map((l, i) => (mostrarLinha && !mostrarLinha(l) ? null : <li key={i} value={mostrarLinha ? i + 1 : undefined} className="break-inside-avoid break-words">{l}{acaoDaLinha?.(secao, i)}</li>))}
       </ol>
       <p className="hidden break-inside-avoid border-t border-line px-3 py-1 text-xs font-semibold text-ink-700 print:block" data-testid="fim-do-bloco">Fim de {secao.sectorName.toUpperCase()} — {secao.lines.length} {secao.lines.length === 1 ? 'item' : 'itens'}. Confira a contagem.</p>
       {(secao.receivedByName || secao.attendedByName) && (
