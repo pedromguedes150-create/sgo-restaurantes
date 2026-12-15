@@ -9,6 +9,12 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.251.0 — 2026-12-15 (Pedidos recebidos: filtro por unidade e aba Atendidos mais limpa)
+- **Filtro por unidade** na caixa de entrada (Pedidos recebidos): lista só as unidades que têm pedido na aba e no destino escolhidos; vale junto com Todos · Em aberto · Atendidos e com Fábrica · CD · Almoxarifado.
+- **Resumo no topo**: pedidos, unidades, setores e itens do que está na tela.
+- **Aba Atendidos**: o pedido já atendido aparece recolhido, com os setores, a quantidade de itens e quem atendeu; "Ver os N itens" abre a lista e "Mostrar os itens de todos" abre tudo. Faixa lateral com a cor da situação e o tempo do envio ao atendimento.
+- Nenhuma regra mudou: mesmos pedidos, mesmos botões, mesma impressão; quem separa continua vendo só os seus setores.
+
 ## v1.250.0 — 2026-12-08 (Quadro Ideal de Funcionários)
 - **Tela nova em Pessoas → Afastamentos e RH → Quadro Ideal de Funcionários**: um cartão compacto por unidade com o quadro ideal, o quadro atual (colaboradores ativos do RH), o déficit ou excedente, a ocupação em %, as vagas em andamento e quantas ainda podem ser pedidas. Verde = completo · vermelho = déficit · amarelo = excedente · cinza = unidade sem quadro.
 - **No topo**: o consolidado da rede e o **limite de vagas autorizadas (50)** — descontadas as vagas em andamento e as contratações concluídas desde o início do ciclo.

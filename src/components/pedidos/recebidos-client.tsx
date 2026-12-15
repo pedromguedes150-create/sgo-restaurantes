@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRightLeft, Check, Inbox, PackageCheck, PackageOpen, Printer, ExternalLink, X } from 'lucide-react';
+import { ArrowRightLeft, Check, ChevronDown, ChevronUp, Clock, Inbox, PackageCheck, PackageOpen, Printer, ExternalLink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/ds/select';
 import { Card } from '@/components/sgo/panel';
 import { BlocosDoPedido, CabecalhoDoPedido } from '@/components/pedidos/bloco-do-pedido';
-import { rotuloDoDestino, type SetorParaPedido } from '@/lib/pedidos/regras';
+import { rotuloDoDestino, tempoDeAtendimento, type SetorParaPedido } from '@/lib/pedidos/regras';
 import type { PedidoDaTela, SecaoDoPedido } from '@/lib/pedidos/pedidos';
 
 /**
@@ -19,11 +19,23 @@ import type { PedidoDaTela, SecaoDoPedido } from '@/lib/pedidos/pedidos';
  * certo do mesmo pedido, e o separador de lá é avisado. O pedido atendido NÃO
  * some: fica na lista com a situação. Marcar e mover são da lib: o separador
  * só mexe nos setores dele.
+ *
+ * v1.251.0 — `recolherAtendidos` (a aba Atendidos): o pedido já ATENDIDO nasce
+ * recolhido, com os setores e a contagem à vista e os itens num toque; a
+ * faixa lateral diz a situação e o tempo do envio ao atendimento aparece ao
+ * lado. Pedido com algo em aberto continua inteiro na tela. Só apresentação.
  */
-export function RecebidosClient({ pedidos, podeMarcar, setores }: { pedidos: PedidoDaTela[]; podeMarcar: boolean; setores: SetorParaPedido[] }) {
+const FAIXA: Record<PedidoDaTela['status'], string> = { ENVIADO: 'bg-info', EM_SEPARACAO: 'bg-warning', ATENDIDO: 'bg-success' };
+
+export function RecebidosClient({ pedidos, podeMarcar, setores, recolherAtendidos = false }: { pedidos: PedidoDaTela[]; podeMarcar: boolean; setores: SetorParaPedido[]; recolherAtendidos?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  /* Na aba Atendidos guardamos quem foi ABERTO; fora dela, nada recolhe. */
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const recolhiveis = recolherAtendidos ? pedidos.filter((p) => p.status === 'ATENDIDO' && p.secoes.length > 0) : [];
+  const todosAbertos = recolhiveis.length > 0 && recolhiveis.every((p) => abertos.has(p.id));
+  const alternar = (id: string) => setAbertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function chamar(body: Record<string, unknown>, chave: string) {
     setBusy(chave); setErro(null);
@@ -42,13 +54,42 @@ export function RecebidosClient({ pedidos, podeMarcar, setores }: { pedidos: Ped
   return (
     <div className="space-y-3" data-testid="recebidos">
       {erro && <p className="text-sm font-medium text-danger">{erro}</p>}
-      {pedidos.map((p) => (
-        <Card key={p.id} className="p-3 sm:p-4" data-testid="pedido-recebido">
+      {recolhiveis.length > 1 && (
+        <div className="flex justify-end print:hidden">
+          <button type="button" className="sgo-btn sgo-btn--sm" onClick={() => setAbertos(todosAbertos ? new Set() : new Set(recolhiveis.map((p) => p.id)))} data-testid="alternar-todos">
+            {todosAbertos ? <><ChevronUp className="h-3.5 w-3.5" /> Recolher todos</> : <><ChevronDown className="h-3.5 w-3.5" /> Mostrar os itens de todos</>}
+          </button>
+        </div>
+      )}
+      {pedidos.map((p) => {
+        const recolhivel = recolherAtendidos && p.status === 'ATENDIDO' && p.secoes.length > 0;
+        const aberto = !recolhivel || abertos.has(p.id);
+        const tempo = tempoDeAtendimento(p.sentAt, p.attendedAt);
+        const itens = p.secoes.reduce((n, s) => n + s.lines.length, 0);
+        return (
+        <Card key={p.id} className="relative overflow-hidden p-3 pl-5 sm:p-4 sm:pl-6" data-testid="pedido-recebido" data-status={p.status}>
+          <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${FAIXA[p.status]}`} />
           <CabecalhoDoPedido pedido={p} />
           <div className="mt-2 flex flex-wrap gap-2 print:hidden">
             <Link href={`/modulos/pedidos/recebidos/${p.id}`} className="sgo-btn sgo-btn--sm" data-testid={`abrir-${p.id}`}><ExternalLink className="h-3.5 w-3.5" /> Abrir</Link>
             <Link href={`/modulos/pedidos/recebidos/${p.id}?imprimir=1`} target="_blank" className="sgo-btn sgo-btn--sm" data-testid={`imprimir-${p.id}`}><Printer className="h-3.5 w-3.5" /> Imprimir</Link>
+            {recolhivel && (
+              <button type="button" className="sgo-btn sgo-btn--sm" aria-expanded={aberto} onClick={() => alternar(p.id)} data-testid={`ver-itens-${p.id}`}>
+                {aberto ? <><ChevronUp className="h-3.5 w-3.5" /> Recolher</> : <><ChevronDown className="h-3.5 w-3.5" /> Ver os {itens} {itens === 1 ? 'item' : 'itens'}</>}
+              </button>
+            )}
+            {tempo && <span className="sgo-tag" data-testid="tempo-de-atendimento" title="Do envio ao atendimento de todos os setores"><Clock className="h-3 w-3" /> atendido em {tempo}</span>}
           </div>
+          {recolhivel && !aberto && (
+            <ul className="mt-3 flex flex-wrap gap-2" data-testid="resumo-dos-setores">
+              {p.secoes.map((s) => (
+                <li key={s.id} className="rounded-lg border border-line bg-sunken px-3 py-1.5 text-xs text-ink-700">
+                  <span className="font-semibold text-ink-900">{s.sectorName.toUpperCase()}</span> · {rotuloDoDestino(s.destination)} · {s.lines.length} {s.lines.length === 1 ? 'item' : 'itens'}{s.attendedByName ? ` · ${s.attendedByName}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+          {aberto && (
           <div className="mt-3">
             <BlocosDoPedido
               pedido={p}
@@ -63,8 +104,10 @@ export function RecebidosClient({ pedidos, podeMarcar, setores }: { pedidos: Ped
               )) : undefined}
             />
           </div>
+          )}
         </Card>
-      ))}
+        );
+      })}
     </div>
   );
 }
