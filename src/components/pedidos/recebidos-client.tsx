@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRightLeft, Check, ChevronDown, ChevronUp, Clock, Inbox, PackageCheck, PackageOpen, Printer, ExternalLink, X } from 'lucide-react';
+import { ArrowRightLeft, Check, ChevronDown, ChevronUp, Clock, Inbox, PackageCheck, PackageOpen, Printer, ExternalLink, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/ds/select';
 import { Card } from '@/components/sgo/panel';
 import { BlocosDoPedido, CabecalhoDoPedido } from '@/components/pedidos/bloco-do-pedido';
-import { rotuloDoDestino, tempoDeAtendimento, type SetorParaPedido } from '@/lib/pedidos/regras';
+import { buscarInsumo, linhaCasa, rotuloDoDestino, tempoDeAtendimento, termosDaBusca, type SetorParaPedido } from '@/lib/pedidos/regras';
 import type { PedidoDaTela, SecaoDoPedido } from '@/lib/pedidos/pedidos';
 
 /**
@@ -27,13 +27,20 @@ import type { PedidoDaTela, SecaoDoPedido } from '@/lib/pedidos/pedidos';
  */
 const FAIXA: Record<PedidoDaTela['status'], string> = { ENVIADO: 'bg-info', EM_SEPARACAO: 'bg-warning', ATENDIDO: 'bg-success' };
 
-export function RecebidosClient({ pedidos, podeMarcar, setores, recolherAtendidos = false }: { pedidos: PedidoDaTela[]; podeMarcar: boolean; setores: SetorParaPedido[]; recolherAtendidos?: boolean }) {
+export function RecebidosClient({ pedidos: todos, podeMarcar, setores, recolherAtendidos = false, buscaInicial = '' }: { pedidos: PedidoDaTela[]; podeMarcar: boolean; setores: SetorParaPedido[]; recolherAtendidos?: boolean; buscaInicial?: string }) {
   const router = useRouter();
+  /* Busca por insumo (v1.252.0): filtra o que JÁ está na tela — pedidos, setores e linhas com o texto. */
+  const [busca, setBusca] = useState(buscaInicial);
+  const termos = termosDaBusca(busca);
+  const buscando = termos.length > 0;
+  const achado = buscarInsumo(todos, busca);
+  const pedidos = achado.pedidos;
+  const mostrarLinha = buscando ? (l: string) => linhaCasa(l, termos) : undefined;
   const [busy, setBusy] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   /* Na aba Atendidos guardamos quem foi ABERTO; fora dela, nada recolhe. */
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
-  const recolhiveis = recolherAtendidos ? pedidos.filter((p) => p.status === 'ATENDIDO' && p.secoes.length > 0) : [];
+  const recolhiveis = recolherAtendidos && !buscando ? pedidos.filter((p) => p.status === 'ATENDIDO' && p.secoes.length > 0) : [];
   const todosAbertos = recolhiveis.length > 0 && recolhiveis.every((p) => abertos.has(p.id));
   const alternar = (id: string) => setAbertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -48,11 +55,25 @@ export function RecebidosClient({ pedidos, podeMarcar, setores, recolherAtendido
     } catch { setErro('Falha de conexão'); return false; } finally { setBusy(''); }
   }
 
-  if (pedidos.length === 0) {
+  if (todos.length === 0) {
     return <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-500" data-testid="sem-pedidos"><Inbox className="mx-auto mb-1 h-5 w-5" /> Nenhum pedido nesta situação.</p>;
   }
   return (
     <div className="space-y-3" data-testid="recebidos">
+      <div className="sgo-panel sgo-panel--solid flex flex-wrap items-center gap-3 px-3 py-2 print:hidden" data-testid="busca-por-insumo">
+        <label className="flex min-w-[14rem] flex-1 items-center gap-2">
+          <Search className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar insumo nos pedidos (ex.: coxinha, luva G)" aria-label="Buscar insumo nos pedidos" className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm text-ink-900" data-testid="campo-busca-insumo" />
+        </label>
+        {buscando && (
+          <>
+            <span className="text-sm text-ink-700" data-testid="resultado-da-busca">
+              {achado.linhas === 0 ? 'Nenhum item com esse texto nesta lista.' : <><b>{achado.linhas}</b> {achado.linhas === 1 ? 'item' : 'itens'} em <b>{pedidos.length}</b> {pedidos.length === 1 ? 'pedido' : 'pedidos'} · {achado.setores} {achado.setores === 1 ? 'setor' : 'setores'}</>}
+            </span>
+            <button type="button" className="sgo-btn sgo-btn--sm" onClick={() => setBusca('')} data-testid="limpar-busca"><X className="h-3.5 w-3.5" /> Limpar</button>
+          </>
+        )}
+      </div>
       {erro && <p className="text-sm font-medium text-danger">{erro}</p>}
       {recolhiveis.length > 1 && (
         <div className="flex justify-end print:hidden">
@@ -62,7 +83,7 @@ export function RecebidosClient({ pedidos, podeMarcar, setores, recolherAtendido
         </div>
       )}
       {pedidos.map((p) => {
-        const recolhivel = recolherAtendidos && p.status === 'ATENDIDO' && p.secoes.length > 0;
+        const recolhivel = recolherAtendidos && !buscando && p.status === 'ATENDIDO' && p.secoes.length > 0;
         const aberto = !recolhivel || abertos.has(p.id);
         const tempo = tempoDeAtendimento(p.sentAt, p.attendedAt);
         const itens = p.secoes.reduce((n, s) => n + s.lines.length, 0);
@@ -93,6 +114,7 @@ export function RecebidosClient({ pedidos, podeMarcar, setores, recolherAtendido
           <div className="mt-3">
             <BlocosDoPedido
               pedido={p}
+              mostrarLinha={mostrarLinha}
               acoesDaSecao={podeMarcar ? (s) => (
                 <span className="inline-flex gap-1">
                   {s.status === 'ENVIADO' && <Button size="sm" variant="outline" disabled={busy !== ''} onClick={() => chamar({ acao: 'separar', sectionId: s.id }, s.id)} data-testid={`separar-${s.id}`}><PackageOpen className="h-3.5 w-3.5" /> Em separação</Button>}

@@ -165,3 +165,41 @@ export function tempoDeAtendimento(sentAt: string | Date | null | undefined, att
   if (h < 24) return `${h}h${String(min % 60).padStart(2, '0')}`;
   return `${Math.floor(h / 24)} d ${h % 24}h`;
 }
+
+/* ───────────── busca por insumo na caixa de entrada (v1.252.0) ───────────── */
+
+/** Sem acento, sem caixa: "Coxinha de Camarão" casa com "camarao". */
+export const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** As palavras da busca; todas precisam estar na linha (em qualquer ordem). */
+export function termosDaBusca(busca: string): string[] {
+  return semAcento(busca).split(/\s+/).filter((t) => t.length > 0);
+}
+
+export function linhaCasa(linha: string, termos: string[]): boolean {
+  if (termos.length === 0) return true;
+  const l = semAcento(linha);
+  return termos.every((t) => l.includes(t));
+}
+
+/**
+ * Filtra a lista pelo insumo escrito: ficam os pedidos e, dentro deles, só os
+ * setores que têm alguma linha com a busca. As LINHAS do setor seguem inteiras
+ * (a tela esconde as que não casam sem mudar a numeração nem o índice do
+ * "Mover"). Só apresentação: nada é consultado de novo.
+ */
+export function buscarInsumo<P extends { secoes: { lines: string[] }[] }>(pedidos: P[], busca: string): { pedidos: P[]; linhas: number; setores: number } {
+  const termos = termosDaBusca(busca);
+  if (termos.length === 0) return { pedidos, linhas: 0, setores: 0 };
+  let linhas = 0; let setores = 0;
+  const saida: P[] = [];
+  for (const p of pedidos) {
+    const secoes = p.secoes.filter((s) => {
+      const n = s.lines.filter((l) => linhaCasa(l, termos)).length;
+      if (n > 0) { linhas += n; setores += 1; }
+      return n > 0;
+    });
+    if (secoes.length > 0) saida.push({ ...p, secoes });
+  }
+  return { pedidos: saida, linhas, setores };
+}

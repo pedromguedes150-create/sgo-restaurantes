@@ -15,13 +15,13 @@ import { Button } from '@/components/ui/ds/button';
  * componente faz o servidor desenhar o caminho relativo e o cliente o absoluto,
  * e o React derruba a hidratação da página inteira por causa dessa diferença.
  */
-export function PizzaLinkCard({ token }: { token: string }) {
+export function PizzaLinkCard({ token, caminho = '/pizzas', titulo = 'Link de preenchimento', descricao = 'Uso interno da operação. Abre sem login e já vem amarrado a esta unidade — quem preenche não escolhe unidade.' }: { token: string; caminho?: string; titulo?: string; descricao?: string }) {
   const [copiado, setCopiado] = useState(false);
-  const [url, setUrl] = useState(`/pizzas/${token}`);
+  const [url, setUrl] = useState(`${caminho}/${token}`);
 
   useEffect(() => {
-    setUrl(`${window.location.origin}/pizzas/${token}`);
-  }, [token]);
+    setUrl(`${window.location.origin}${caminho}/${token}`);
+  }, [token, caminho]);
 
   async function copiar() {
     try {
@@ -35,10 +35,8 @@ export function PizzaLinkCard({ token }: { token: string }) {
 
   return (
     <div className="rounded-card border border-line bg-surface p-3">
-      <p className="sgo-type-11 font-semibold text-ink-900">Link de preenchimento</p>
-      <p className="mt-0.5 text-xs text-ink-500">
-        Uso interno da operação. Abre sem login e já vem amarrado a esta unidade — quem preenche não escolhe unidade.
-      </p>
+      <p className="sgo-type-11 font-semibold text-ink-900">{titulo}</p>
+      <p className="mt-0.5 text-xs text-ink-500">{descricao}</p>
       <p className="mt-2 break-all rounded-control bg-sunken px-2 py-1.5 text-xs text-ink-700">{url}</p>
       <div className="mt-2 flex gap-2">
         <Button size="sm" variant="secondary" onClick={copiar}>

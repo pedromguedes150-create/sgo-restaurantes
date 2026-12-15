@@ -9,6 +9,15 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.252.0 — 2026-12-15 (Pizzas: Calculadora de Produção de Massa · Pedidos recebidos: busca por insumo)
+- **Pedidos recebidos — busca por insumo**: digite o item (ex.: "coxinha", "luva G") e a lista mostra só os pedidos, os setores e as linhas com esse texto, com a contagem ("N itens em M pedidos"). Sem acento, sem diferença de maiúscula, várias palavras em qualquer ordem. Vale junto com os filtros de unidade, destino e situação.
+- **Link próprio da calculadora** (sem login, amarrado à unidade, token exclusivo), com "Copiar link" e "Abrir" na nova aba **Produção de massa** do Controle de Pizzas.
+- **Receita padrão embutida** (biga + massa final, 10 kg de farinha). O responsável informa nome, data, bolas grandes (380 g), brotinhos (200 g) e se usa malte; a tela calcula a biga, a massa final, o resumo dos insumos e mostra a ordem de mistura. Não há como alterar a formulação pelo link.
+- **Cálculo pelo peso de massa**, não pela contagem de bolas: fator = peso pedido ÷ rendimento da receita; o mesmo fator na biga e na massa final; a biga não conta duas vezes.
+- **Rendimento teórico × real**: sem aferição vale a estimativa (15.713 g sem malte, 15.738 g com) e a tela avisa; o Administrador grava o rendimento real e ele passa a valer.
+- **Imprimir, baixar em PDF e registrar a produção**; histórico no painel com filtro por responsável, período e unidade, com os insumos e a versão da receita de cada produção.
+- **Receita só o Administrador altera** (formulação, peso das bolas, rendimento, procedimentos, fermentação), com motivo; cada alteração vira uma versão e fica no histórico.
+
 ## v1.251.0 — 2026-12-15 (Pedidos recebidos: filtro por unidade e aba Atendidos mais limpa)
 - **Filtro por unidade** na caixa de entrada (Pedidos recebidos): lista só as unidades que têm pedido na aba e no destino escolhidos; vale junto com Todos · Em aberto · Atendidos e com Fábrica · CD · Almoxarifado.
 - **Resumo no topo**: pedidos, unidades, setores e itens do que está na tela.

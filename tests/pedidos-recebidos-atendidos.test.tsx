@@ -62,3 +62,34 @@ describe('Pedidos recebidos — aba Atendidos (v1.251.0)', () => {
     expect(page).toContain("recolherAtendidos={situacao === 'atendidos'}");
   });
 });
+
+import { buscarInsumo, linhaCasa, termosDaBusca } from '@/lib/pedidos/regras';
+
+describe('Pedidos recebidos — busca por insumo (v1.252.0)', () => {
+  it('sem acento e sem caixa; todas as palavras, em qualquer ordem', () => {
+    expect(linhaCasa('1 cx Coxinha de Camarão', termosDaBusca('camarao COXINHA'))).toBe(true);
+    expect(linhaCasa('1 cx coxinha de frango', termosDaBusca('coxinha camarão'))).toBe(false);
+    expect(termosDaBusca('   ')).toEqual([]);
+  });
+  it('ficam os pedidos e os setores com o item; as linhas do setor seguem inteiras (o índice do Mover não muda)', () => {
+    const r = buscarInsumo([atendido, emSeparacao], 'quibe');
+    expect(r.pedidos.map((p) => p.id)).toEqual(['p1']);
+    expect(r.pedidos[0].secoes.map((s) => s.id)).toEqual(['s1']);
+    expect(r.pedidos[0].secoes[0].lines).toHaveLength(2);
+    expect(r).toMatchObject({ linhas: 1, setores: 1 });
+    expect(buscarInsumo([atendido], '').pedidos).toEqual([atendido]);
+    expect(buscarInsumo([atendido], 'picanha').pedidos).toEqual([]);
+  });
+  it('na tela: só a linha achada aparece, com o número original; a busca abre o pedido recolhido e conta o resultado', () => {
+    const html = limpo(renderToString(<RecebidosClient pedidos={[atendido, emSeparacao]} podeMarcar setores={[]} recolherAtendidos buscaInicial="quibe" />));
+    expect(html).toContain('data-testid="campo-busca-insumo"');
+    expect(html).toMatch(/<li value="2"[^>]*>1 cx quibe/);
+    expect(html).not.toContain('1 cx pastel assado');
+    expect(html).not.toContain('Pedido nº 230');
+    expect(html).not.toContain('colher descartável');
+    expect(html).not.toContain('data-testid="resumo-dos-setores"'); // buscando, nada fica recolhido
+    expect(limpo(html)).toMatch(/<b>1<\/b> item em <b>1<\/b> pedido/);
+    const vazio = limpo(renderToString(<RecebidosClient pedidos={[atendido]} podeMarcar setores={[]} buscaInicial="picanha" />));
+    expect(vazio).toContain('Nenhum item com esse texto nesta lista.');
+  });
+});
