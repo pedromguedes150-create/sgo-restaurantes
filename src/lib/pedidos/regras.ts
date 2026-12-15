@@ -144,3 +144,24 @@ export function textoDoPedido(p: PedidoParaTexto): string {
 }
 
 export const dataBR = (d: Date | string) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/* ───────────────────────── caixa de entrada: resumo e tempo (v1.251.0) ───────────────────────── */
+
+/** Os números do topo da caixa de entrada — soma do que está NA TELA, nada além. */
+export function resumoDaCaixa(pedidos: { unitId: string; secoes: { lines: string[] }[] }[]): { pedidos: number; unidades: number; setores: number; itens: number } {
+  const unidades = new Set(pedidos.map((p) => p.unitId));
+  let setores = 0; let itens = 0;
+  for (const p of pedidos) for (const s of p.secoes) { setores += 1; itens += s.lines.length; }
+  return { pedidos: pedidos.length, unidades: unidades.size, setores, itens };
+}
+
+/** Do envio ao atendimento: "45 min", "7h08", "2 d 3h". Nulo sem as duas datas ou com datas invertidas. */
+export function tempoDeAtendimento(sentAt: string | Date | null | undefined, attendedAt: string | Date | null | undefined): string | null {
+  if (!sentAt || !attendedAt) return null;
+  const min = Math.round((new Date(attendedAt).getTime() - new Date(sentAt).getTime()) / 60000);
+  if (!Number.isFinite(min) || min < 0) return null;
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h${String(min % 60).padStart(2, '0')}`;
+  return `${Math.floor(h / 24)} d ${h % 24}h`;
+}

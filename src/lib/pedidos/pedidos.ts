@@ -219,26 +219,43 @@ export type SituacaoDaCaixa = 'todos' | 'abertos' | 'atendidos';
  * 'atendidos' = algum bloco atendido. Pedido sem bloco (só observação) aparece
  * para o Admin em 'todos' e 'abertos'.
  */
-export async function listarRecebidos(user: SessionUser, opts: { situacao?: SituacaoDaCaixa; destino?: Destino } = {}): Promise<PedidoDaTela[]> {
-  if (!podeAtender(user.role)) return [];
-  const setores = await setoresDoUsuario(user);
-  if (user.role === 'SEPARATOR' && setores.length === 0) return [];
+/** O recorte da caixa de entrada — UM lugar para a lista e para as opções do filtro de unidade (v1.251.0). */
+function recorteDaCaixa(setores: string[], opts: { situacao?: SituacaoDaCaixa; destino?: Destino }) {
   const situacao = opts.situacao ?? 'todos';
   const filtroSecao = { ...(setores.length ? { sectorId: { in: setores } } : {}), ...(opts.destino ? { destination: opts.destino } : {}) };
   const temFiltro = Object.keys(filtroSecao).length > 0;
   const semBloco = !temFiltro && situacao !== 'atendidos' ? [{ sections: { none: {} } }] : [];
   const porSituacao = situacao === 'abertos' ? { status: { not: 'ATENDIDO' as const } } : situacao === 'atendidos' ? { status: 'ATENDIDO' as const } : {};
+  return { filtroSecao, where: { OR: [{ sections: { some: { ...filtroSecao, ...porSituacao } } }, ...semBloco] } };
+}
+
+/**
+ * `unitId` (v1.251.0) só ESTREITA a lista: entra em AND com o recorte de
+ * sempre (setores de quem olha, situação, destino). Nenhuma regra muda.
+ */
+export async function listarRecebidos(user: SessionUser, opts: { situacao?: SituacaoDaCaixa; destino?: Destino; unitId?: string } = {}): Promise<PedidoDaTela[]> {
+  if (!podeAtender(user.role)) return [];
+  const setores = await setoresDoUsuario(user);
+  if (user.role === 'SEPARATOR' && setores.length === 0) return [];
+  const { filtroSecao, where } = recorteDaCaixa(setores, opts);
   const rows = await prisma.sectorOrder.findMany({
-    where: {
-      OR: [
-        { sections: { some: { ...filtroSecao, ...porSituacao } } },
-        ...semBloco,
-      ],
-    },
+    where: opts.unitId ? { AND: [where, { unitId: opts.unitId }] } : where,
     orderBy: { sentAt: 'desc' }, take: 300,
     include: { unit: { select: { name: true } }, sections: { where: filtroSecao, orderBy: { position: 'asc' } } },
   });
   return rows.map(pedido);
+}
+
+/** As unidades que TÊM pedido no recorte (situação + destino + setores de quem olha): as opções do filtro de unidade. */
+export async function unidadesDaCaixa(user: SessionUser, opts: { situacao?: SituacaoDaCaixa; destino?: Destino } = {}): Promise<{ id: string; name: string }[]> {
+  if (!podeAtender(user.role)) return [];
+  const setores = await setoresDoUsuario(user);
+  if (user.role === 'SEPARATOR' && setores.length === 0) return [];
+  const { where } = recorteDaCaixa(setores, opts);
+  const grupos = await prisma.sectorOrder.groupBy({ by: ['unitId'], where });
+  if (grupos.length === 0) return [];
+  const unidades = await prisma.unit.findMany({ where: { id: { in: grupos.map((g) => g.unitId) } }, select: { id: true, name: true } });
+  return unidades.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
 /* ───────────────────────── separar / atender ───────────────────────── */
