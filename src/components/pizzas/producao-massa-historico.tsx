@@ -25,7 +25,7 @@ export function ProducaoMassaHistorico({ linhas, variasUnidades }: { linhas: Pro
               </summary>
               <div className="mt-2 rounded-control bg-sunken p-3 text-xs text-ink-700">
                 <p>
-                  Receita v{l.versao} · fator {formatarFator(l.fator)} · rendimento {l.rendimentoOrigem === 'REAL' ? 'real aferido' : 'teórico'} · malte {l.malte ? 'sim' : 'não'} · biga {formatarPeso(l.pesoDaBigaG)} ·
+                  Receita v{l.versao} · fator {formatarFator(l.fator)} · rendimento {l.rendimentoOrigem === 'REAL' ? 'real aferido' : 'teórico'}{l.malte ? '' : ' · sem malte'} · biga {formatarPeso(l.pesoDaBigaG)} ·
                   registrado em {new Date(l.registradoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })} {l.origem === 'LINK' ? 'pelo link' : 'pelo painel'}
                 </p>
                 <ul className="mt-2 grid grid-cols-1 gap-x-6 sm:grid-cols-2">

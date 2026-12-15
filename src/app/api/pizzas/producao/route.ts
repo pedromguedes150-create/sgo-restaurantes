@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   if (!pedido.ok) return reasonResponse(RECUSAS_DA_PRODUCAO, pedido.reason);
   const data = FORMATO_DE_DATA.test(q.get('data') ?? '') ? q.get('data')! : hojeDaUnidade(unit);
   const { versao, receita } = await receitaVigente();
-  const calculo = calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos, malte: q.get('malte') === '1' });
+  const calculo = calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos, malte: true });
   const pdf = gerarPdfDaReceita({ unidade: unit.name, responsavel: nomeDoResponsavel(q.get('responsavel')) ?? '', data, versao, receita, calculo });
   return new NextResponse(Buffer.from(pdf), {
     headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nomeDoArquivoDaReceita(data)}"`, 'Cache-Control': 'no-store' },

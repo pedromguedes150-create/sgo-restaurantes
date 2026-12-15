@@ -9,6 +9,9 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.252.1 — 2026-12-15 (Calculadora de massa: o malte é obrigatório)
+- O **malte faz parte da receita** e entra em toda produção: saiu a pergunta "Utilizar malte?" do link e o "(opcional)" da receita. O rendimento teórico passa a ser 15.738 g (a receita completa), e o rendimento real a gravar é o da receita completa, já com o malte.
+
 ## v1.252.0 — 2026-12-15 (Pizzas: Calculadora de Produção de Massa · Pedidos recebidos: busca por insumo)
 - **Pedidos recebidos — busca por insumo**: digite o item (ex.: "coxinha", "luva G") e a lista mostra só os pedidos, os setores e as linhas com esse texto, com a contagem ("N itens em M pedidos"). Sem acento, sem diferença de maiúscula, várias palavras em qualquer ordem. Vale junto com os filtros de unidade, destino e situação.
 - **Link próprio da calculadora** (sem login, amarrado à unidade, token exclusivo), com "Copiar link" e "Abrir" na nova aba **Produção de massa** do Controle de Pizzas.
