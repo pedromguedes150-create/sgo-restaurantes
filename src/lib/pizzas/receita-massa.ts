@@ -15,7 +15,8 @@
  * 2. A biga NÃO conta duas vezes no rendimento: o rendimento é a soma dos
  *    ingredientes da biga + os ingredientes NOVOS da massa final. A linha
  *    "Biga preparada" da etapa 2 é só apresentação.
- * 3. O rendimento TEÓRICO soma ml como se fossem gramas (água, cerveja, óleo):
+ * 3. O MALTE não é opcional (correção do Daniel, 15/12): entra em toda receita.
+ * 4. O rendimento TEÓRICO soma ml como se fossem gramas (água, cerveja, óleo):
  *    é estimativa nominal, não aferição. Quando o Administrador grava o
  *    rendimento REAL (massa pesada), ele prevalece — e a tela diz qual dos
  *    dois está em uso.
@@ -33,7 +34,7 @@ export interface Ingrediente {
   quantidade: number;
   unidade: UnidadeDeMedida;
   tipo: TipoDeInsumo;
-  /** Só entra quando o responsável marca (malte). */
+  /** Ingrediente que só entra quando marcado. Hoje NENHUM é opcional: o malte faz parte da receita (v1.252.1). */
   opcional?: boolean;
 }
 
@@ -43,7 +44,7 @@ export interface ReceitaDeMassa {
   /** Peso de cada bola, em gramas. */
   pesoGrandeG: number;
   pesoBrotinhoG: number;
-  /** Massa PESADA de uma receita padrão SEM malte, em gramas. Nulo = usar a estimativa teórica. */
+  /** Massa PESADA de uma receita padrão completa (com o malte), em gramas. Nulo = usar a estimativa teórica. */
   rendimentoRealG: number | null;
   fermentacaoHoras: number;
   fermentacaoTempC: number;
@@ -67,7 +68,7 @@ export const RECEITA_PADRAO: ReceitaDeMassa = {
     { chave: 'final_oleo', nome: 'Óleo', quantidade: 250, unidade: 'ml', tipo: 'oleo' },
     { chave: 'final_sal', nome: 'Sal', quantidade: 250, unidade: 'g', tipo: 'sal' },
     { chave: 'final_fermento', nome: 'Fermento biológico seco', quantidade: 10, unidade: 'g', tipo: 'fermento' },
-    { chave: 'final_malte', nome: 'Malte', quantidade: 25, unidade: 'g', tipo: 'malte', opcional: true },
+    { chave: 'final_malte', nome: 'Malte', quantidade: 25, unidade: 'g', tipo: 'malte' },
   ],
   pesoGrandeG: 380,
   pesoBrotinhoG: 200,
@@ -104,12 +105,12 @@ const usados = (xs: Ingrediente[], malte: boolean) => xs.filter((i) => !i.opcion
 export const pesoDaBigaPadrao = (r: ReceitaDeMassa) => soma(r.biga.map((i) => i.quantidade));
 
 /** Estimativa nominal: biga + ingredientes novos da massa final (ml contado como g). A biga entra UMA vez. */
-export function rendimentoTeorico(r: ReceitaDeMassa, malte: boolean): number {
+export function rendimentoTeorico(r: ReceitaDeMassa, malte = true): number {
   return pesoDaBigaPadrao(r) + soma(usados(r.final, malte).map((i) => i.quantidade));
 }
 
 /** O rendimento que a conta usa: o real aferido (mais o malte, se marcado) ou, sem ele, o teórico. */
-export function rendimentoEmUso(r: ReceitaDeMassa, malte: boolean): { gramas: number; origem: 'REAL' | 'TEORICO' } {
+export function rendimentoEmUso(r: ReceitaDeMassa, malte = true): { gramas: number; origem: 'REAL' | 'TEORICO' } {
   if (r.rendimentoRealG && r.rendimentoRealG > 0) {
     const doMalte = malte ? soma(r.final.filter((i) => i.opcional).map((i) => i.quantidade)) : 0;
     return { gramas: r.rendimentoRealG + doMalte, origem: 'REAL' };
@@ -128,7 +129,8 @@ export function parametrosDaFormulacao(r: ReceitaDeMassa) {
   return { farinhaTotalG: farinhaTotal, bigaPct: pct(farinhaBiga, farinhaTotal), hidratacaoDaBigaPct: pct(aguaBiga, farinhaBiga), hidratacaoTotalPct: pct(liquidos, farinhaTotal) };
 }
 
-export interface PedidoDeProducao { grandes: number; brotinhos: number; malte: boolean }
+/** `malte` ficou só por compatibilidade: o malte é da receita e entra SEMPRE (v1.252.1). */
+export interface PedidoDeProducao { grandes: number; brotinhos: number; malte?: boolean }
 export type RecusaDoPedido = 'QUANTIDADE' | 'ZERO';
 
 /** Inteiro ≥ 0 e dentro do teto; qualquer outra coisa (negativo, fração, texto) é recusa. */
@@ -166,11 +168,11 @@ const ROTULO_DO_TIPO: Record<TipoDeInsumo, string> = { farinha: 'Farinha', agua:
 /** A receita escalada. Chame só com pedido já validado (`validarPedido`). */
 export function calcularReceita(r: ReceitaDeMassa, p: PedidoDeProducao): ReceitaCalculada {
   const pesoTotalG = p.grandes * r.pesoGrandeG + p.brotinhos * r.pesoBrotinhoG;
-  const rend = rendimentoEmUso(r, p.malte);
+  const rend = rendimentoEmUso(r, true);
   const fator = rend.gramas > 0 ? pesoTotalG / rend.gramas : 0;
   const escalar = (i: Ingrediente): LinhaCalculada => ({ chave: i.chave, nome: i.nome, quantidade: i.quantidade * fator, unidade: i.unidade, tipo: i.tipo });
   const biga = r.biga.map(escalar);
-  const final = usados(r.final, p.malte).map(escalar);
+  const final = usados(r.final, true).map(escalar);
   const todas = [...biga, ...final];
 
   const resumo: LinhaCalculada[] = [];
@@ -186,7 +188,7 @@ export function calcularReceita(r: ReceitaDeMassa, p: PedidoDeProducao): Receita
   }
 
   return {
-    grandes: p.grandes, brotinhos: p.brotinhos, bolas: p.grandes + p.brotinhos, malte: p.malte,
+    grandes: p.grandes, brotinhos: p.brotinhos, bolas: p.grandes + p.brotinhos, malte: true,
     pesoGrandeG: r.pesoGrandeG, pesoBrotinhoG: r.pesoBrotinhoG,
     pesoTotalG, rendimentoG: rend.gramas, rendimentoOrigem: rend.origem, fator,
     biga, pesoDaBigaG: soma(biga.map((x) => x.quantidade)), final, resumo,

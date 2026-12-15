@@ -28,7 +28,7 @@ interface Props {
   versao: number;
   receita: ReceitaDeMassa;
   /** Valores com que a tela já abre calculada (os testes de tela usam; o link abre em branco). */
-  inicial?: { responsavel?: string; grandes: number; brotinhos: number; malte?: boolean };
+  inicial?: { responsavel?: string; grandes: number; brotinhos: number };
   ultimas: { id: string; responsavel: string; data: string; grandes: number; brotinhos: number; pesoTotalG: number }[];
 }
 
@@ -39,7 +39,6 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
   const [data, setData] = useState<string | null>(hoje);
   const [grandes, setGrandes] = useState(inicial ? String(inicial.grandes) : '');
   const [brotinhos, setBrotinhos] = useState(inicial ? String(inicial.brotinhos) : '');
-  const [malte, setMalte] = useState(inicial?.malte ?? false);
   const [mostrar, setMostrar] = useState(!!inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -47,7 +46,7 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
 
   const pedido = useMemo(() => validarPedido({ grandes, brotinhos }), [grandes, brotinhos]);
   /* Recalcula sozinho a cada mudança: depois do primeiro "Calcular", a receita acompanha os campos. */
-  const calculo = useMemo(() => (pedido.ok ? calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos, malte }) : null), [pedido, malte, receita]);
+  const calculo = useMemo(() => (pedido.ok ? calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos }) : null), [pedido, receita]);
   const params = useMemo(() => parametrosDaFormulacao(receita), [receita]);
   const erroDeQuantidade = !pedido.ok && pedido.reason === 'QUANTIDADE' ? 'Use números inteiros, sem negativos.' : null;
 
@@ -57,12 +56,12 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
     setErro(null); setMostrar(true);
   }
   function limpar() {
-    setResponsavel(''); setData(hoje); setGrandes(''); setBrotinhos(''); setMalte(false); setMostrar(false); setErro(null); setRegistrado(null);
+    setResponsavel(''); setData(hoje); setGrandes(''); setBrotinhos(''); setMostrar(false); setErro(null); setRegistrado(null);
   }
   const mudou = () => { setRegistrado(null); setErro(null); };
 
   const urlDoPdf = calculo
-    ? `/api/pizzas/producao?${new URLSearchParams({ token, grandes: String(calculo.grandes), brotinhos: String(calculo.brotinhos), malte: malte ? '1' : '0', data: data ?? hoje, responsavel: responsavel.trim() }).toString()}`
+    ? `/api/pizzas/producao?${new URLSearchParams({ token, grandes: String(calculo.grandes), brotinhos: String(calculo.brotinhos), data: data ?? hoje, responsavel: responsavel.trim() }).toString()}`
     : '#';
 
   async function registrar() {
@@ -71,7 +70,7 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
     if (!data) { setErro('Informe a data da produção.'); return; }
     setEnviando(true); setErro(null);
     try {
-      const res = await fetch('/api/pizzas/producao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, responsavel, data, grandes: calculo.grandes, brotinhos: calculo.brotinhos, malte }) });
+      const res = await fetch('/api/pizzas/producao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, responsavel, data, grandes: calculo.grandes, brotinhos: calculo.brotinhos }) });
       const b = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(b.error ?? 'Não foi possível registrar. Tente de novo.'); return; }
       setRegistrado(`Produção registrada: ${calculo.bolas} bola(s), ${formatarPeso(calculo.pesoTotalG)} de massa.`);
@@ -92,10 +91,6 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
           <Input label={`Bolas de pizza grande — ${receita.pesoGrandeG} g`} inputMode="numeric" placeholder="0" value={grandes} error={erroDeQuantidade ?? undefined} onChange={(e) => { setGrandes(e.target.value); mudou(); }} data-testid="campo-grandes" />
           <Input label={`Bolas de pizza brotinho — ${receita.pesoBrotinhoG} g`} inputMode="numeric" placeholder="0" value={brotinhos} onChange={(e) => { setBrotinhos(e.target.value); mudou(); }} data-testid="campo-brotinhos" />
         </div>
-        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm text-ink-900">
-          <input type="checkbox" className="h-5 w-5 accent-[var(--sgo-brand)]" checked={malte} onChange={(e) => { setMalte(e.target.checked); mudou(); }} data-testid="campo-malte" />
-          Utilizar malte? <span className="text-ink-500">(opcional)</span>
-        </label>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={calcular} data-testid="calcular"><Calculator className="h-4 w-4" /> Calcular receita</Button>
           <Button variant="ghost" onClick={limpar} data-testid="limpar"><Eraser className="h-4 w-4" /> Limpar</Button>
@@ -118,7 +113,7 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
             <Cartao rotulo="Farinha total" valor={formatarPeso(calculo.farinhaTotalG)} />
             <Cartao rotulo="Fator da receita" valor={formatarFator(calculo.fator)} />
             <Cartao rotulo="Peso da biga" valor={formatarPeso(calculo.pesoDaBigaG)} />
-            <Cartao rotulo="Malte" valor={calculo.malte ? 'Sim' : 'Não'} />
+            <Cartao rotulo="Malte" valor={formatarQuantidade(calculo.final.find((l) => l.tipo === 'malte') ?? { quantidade: 0, unidade: 'g', tipo: 'malte' })} />
           </section>
 
           <div data-testid="aviso-rendimento" data-origem={calculo.rendimentoOrigem}>
@@ -151,7 +146,7 @@ export function CalculadoraDeMassa({ token, hoje, dataMin, dataMax, versao, rece
               {receita.ordemDeMistura.map((p) => <li key={p}>{p}</li>)}
             </ol>
             {receita.fechoDaMistura && <p className="mt-2 text-sm font-semibold text-ink-900">{receita.fechoDaMistura}</p>}
-            {calculo.malte && (
+            {(
               <p className="mt-2 text-sm text-ink-700" data-testid="orientacao-malte">
                 Malte: {formatarQuantidade(calculo.final.find((l) => l.tipo === 'malte') ?? { quantidade: 0, unidade: 'g', tipo: 'malte' })} — a etapa de incorporação segue a orientação técnica da produção.
               </p>

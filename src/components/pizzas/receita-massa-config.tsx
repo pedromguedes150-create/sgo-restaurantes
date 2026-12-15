@@ -37,7 +37,7 @@ export function ReceitaDeMassaConfig({ versao, receita, versoes, podeEditar }: {
   const [salvando, setSalvando] = useState(false);
 
   const p = parametrosDaFormulacao(receita);
-  const teorico = rendimentoTeorico(receita, false);
+  const teorico = rendimentoTeorico(receita);
 
   async function salvar() {
     setErro(null); setOk(null);
@@ -71,9 +71,9 @@ export function ReceitaDeMassaConfig({ versao, receita, versoes, podeEditar }: {
 
       <div className="mt-3" data-testid="situacao-do-rendimento">
         {receita.rendimentoRealG === null ? (
-          <Banner tone="warning" title={`Rendimento em uso: TEÓRICO (${formatarPeso(teorico)} sem malte)`} description="Estimativa nominal: soma os líquidos em ml como se fossem gramas. Pese a massa pronta de uma receita padrão e grave o rendimento real — ele passa a valer no cálculo." />
+          <Banner tone="warning" title={`Rendimento em uso: TEÓRICO (${formatarPeso(teorico)})`} description="Estimativa nominal: soma os líquidos em ml como se fossem gramas. Pese a massa pronta de uma receita padrão e grave o rendimento real — ele passa a valer no cálculo." />
         ) : (
-          <Banner tone="success" title={`Rendimento em uso: REAL aferido (${formatarPeso(receita.rendimentoRealG)} sem malte)`} description={`A estimativa teórica é ${formatarPeso(teorico)}.`} />
+          <Banner tone="success" title={`Rendimento em uso: REAL aferido (${formatarPeso(receita.rendimentoRealG)})`} description={`A estimativa teórica é ${formatarPeso(teorico)}.`} />
         )}
       </div>
       {ok && <Banner className="mt-3" tone="success" title={ok} />}
@@ -96,7 +96,7 @@ export function ReceitaDeMassaConfig({ versao, receita, versoes, podeEditar }: {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input label="Peso da bola grande (g)" inputMode="numeric" value={grande} onChange={(e) => setGrande(e.target.value)} />
             <Input label="Peso da bola brotinho (g)" inputMode="numeric" value={brotinho} onChange={(e) => setBrotinho(e.target.value)} />
-            <Input label="Rendimento real da receita, sem malte (g)" hint="Em branco = usar a estimativa teórica" inputMode="decimal" value={real} onChange={(e) => setReal(e.target.value)} data-testid="campo-rendimento-real" />
+            <Input label="Rendimento real da receita completa (g)" hint="Em branco = usar a estimativa teórica" inputMode="decimal" value={real} onChange={(e) => setReal(e.target.value)} data-testid="campo-rendimento-real" />
             <Input label="Fermentação da biga (horas)" inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)} />
             <Input label="Temperatura de fermentação (°C)" inputMode="decimal" value={temp} onChange={(e) => setTemp(e.target.value)} />
           </div>

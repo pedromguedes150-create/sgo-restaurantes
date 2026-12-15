@@ -21,22 +21,22 @@ describe('Calculadora de Produção de Massa (v1.252.0)', () => {
     expect(pesoDaBigaPadrao(RECEITA_PADRAO)).toBe(5078);
   });
 
-  it('rendimento teórico: 15.713 g sem malte e 15.738 g com — a biga entra UMA vez', () => {
-    expect(rendimentoTeorico(RECEITA_PADRAO, false)).toBe(15713);
-    expect(rendimentoTeorico(RECEITA_PADRAO, true)).toBe(15738);
+  it('rendimento teórico: 15.738 g, com o malte (que é da receita) — a biga entra UMA vez', () => {
+    expect(rendimentoTeorico(RECEITA_PADRAO)).toBe(15738);
+    expect(RECEITA_PADRAO.final.some((i) => i.opcional)).toBe(false);
   });
 
   it('o peso sai dos dois tamanhos (380 g e 200 g), não da contagem de bolas', () => {
     const c = calcularReceita(RECEITA_PADRAO, { grandes: 30, brotinhos: 20, malte: false });
     expect(c.pesoTotalG).toBe(30 * 380 + 20 * 200); // 15.400 g
     expect(c.bolas).toBe(50);
-    expect(c.fator).toBeCloseTo(15400 / 15713, 10);
+    expect(c.fator).toBeCloseTo(15400 / 15738, 10);
     // 50 bolas só de brotinho pedem MENOS massa que 50 só de grande.
     expect(calcularReceita(RECEITA_PADRAO, { grandes: 0, brotinhos: 50, malte: false }).pesoTotalG).toBeLessThan(calcularReceita(RECEITA_PADRAO, { grandes: 50, brotinhos: 0, malte: false }).pesoTotalG);
   });
 
   it('pedir exatamente uma receita devolve a receita original (fator 1), biga e massa final com o MESMO fator', () => {
-    // 15.713 g não fecha em bolas inteiras: usa-se o rendimento real para montar o caso exato.
+    // 15.738 g não fecha em bolas inteiras: usa-se o rendimento real para montar o caso exato.
     const r: ReceitaDeMassa = { ...RECEITA_PADRAO, rendimentoRealG: 15400 };
     const c = calcularReceita(r, { grandes: 30, brotinhos: 20, malte: false });
     expect(c.fator).toBe(1);
@@ -44,6 +44,7 @@ describe('Calculadora de Produção de Massa (v1.252.0)', () => {
     expect(q(c, 'biga_agua')).toBe(1575);
     expect(q(c, 'final_farinha')).toBe(6500);
     expect(q(c, 'final_cerveja')).toBe(400);
+    expect(q(c, 'final_malte')).toBe(25);
     expect(c.pesoDaBigaG).toBe(5078);
     expect(c.farinhaTotalG).toBe(10000);
     expect(c.rendimentoOrigem).toBe('REAL');
@@ -57,20 +58,17 @@ describe('Calculadora de Produção de Massa (v1.252.0)', () => {
     expect(a.pesoDaBigaG + a.final.reduce((s, l) => s + l.quantidade, 0)).toBeCloseTo(a.pesoTotalG, 6);
   });
 
-  it('malte: fora por padrão; marcado, entra com a quantidade proporcional e muda o rendimento', () => {
-    const sem = calcularReceita(RECEITA_PADRAO, { grandes: 40, brotinhos: 0, malte: false });
-    const com = calcularReceita(RECEITA_PADRAO, { grandes: 40, brotinhos: 0, malte: true });
-    expect(sem.final.some((l) => l.tipo === 'malte')).toBe(false);
-    expect(sem.resumo.some((l) => l.tipo === 'malte')).toBe(false);
-    expect(q(com, 'final_malte')).toBeCloseTo(25 * (15200 / 15738), 8);
-    expect(com.rendimentoG).toBe(15738);
+  it('malte é OBRIGATÓRIO: entra sempre, proporcional, mesmo que alguém peça sem', () => {
+    const c = calcularReceita(RECEITA_PADRAO, { grandes: 40, brotinhos: 0, malte: false });
+    expect(c.malte).toBe(true);
+    expect(q(c, 'final_malte')).toBeCloseTo(25 * (15200 / 15738), 8);
+    expect(c.resumo.some((l) => l.tipo === 'malte')).toBe(true);
+    expect(c.rendimentoG).toBe(15738);
   });
 
-  it('rendimento real prevalece sobre o teórico (e o malte soma por cima dele)', () => {
-    expect(rendimentoEmUso(RECEITA_PADRAO, false)).toEqual({ gramas: 15713, origem: 'TEORICO' });
-    const r = { ...RECEITA_PADRAO, rendimentoRealG: 15500 };
-    expect(rendimentoEmUso(r, false)).toEqual({ gramas: 15500, origem: 'REAL' });
-    expect(rendimentoEmUso(r, true)).toEqual({ gramas: 15525, origem: 'REAL' });
+  it('rendimento real prevalece sobre o teórico (é a receita completa pesada, já com o malte)', () => {
+    expect(rendimentoEmUso(RECEITA_PADRAO)).toEqual({ gramas: 15738, origem: 'TEORICO' });
+    expect(rendimentoEmUso({ ...RECEITA_PADRAO, rendimentoRealG: 15500 })).toEqual({ gramas: 15500, origem: 'REAL' });
   });
 
   it('resumo dos insumos: farinhas com o nome da receita, água e fermento somados entre as etapas', () => {
@@ -136,13 +134,13 @@ describe('Calculadora de Produção de Massa (v1.252.0)', () => {
     expect(nomeDoArquivoDaReceita('2026-12-15')).toBe('Receita_Massa_15-12-2026.pdf');
   });
 
-  it('tela do link: pede só responsável, data, bolas e malte (desmarcado); não há campo de ingrediente', () => {
+  it('tela do link: pede só responsável, data e bolas; o malte não é pergunta; não há campo de ingrediente', () => {
     const html = limpo(renderToString(<CalculadoraDeMassa token={'t'.repeat(48)} hoje="2026-12-15" dataMin="2026-12-08" dataMax="2026-12-22" versao={1} receita={RECEITA_PADRAO} ultimas={[{ id: 'a', responsavel: 'João', data: '2026-12-14', grandes: 30, brotinhos: 20, pesoTotalG: 15400 }]} />));
     expect(html).toContain('Nome do responsável');
     expect(html).toContain('Bolas de pizza grande — 380 g');
     expect(html).toContain('Bolas de pizza brotinho — 200 g');
-    expect(html).toContain('Utilizar malte?');
-    expect(html).not.toMatch(/data-testid="campo-malte"[^>]*checked/);
+    expect(html).not.toContain('Utilizar malte');
+    expect(html).not.toContain('data-testid="campo-malte"');
     expect(html).toContain('data-testid="calcular"');
     expect(html).toContain('data-testid="limpar"');
     expect(html).not.toContain('data-testid="receita-calculada"'); // só depois de calcular
@@ -151,24 +149,26 @@ describe('Calculadora de Produção de Massa (v1.252.0)', () => {
   });
 
   it('receita calculada na tela: cartões do resumo, as três seções, a ordem de mistura e o aviso de rendimento teórico', () => {
-    const html = limpo(renderToString(<CalculadoraDeMassa token={'t'.repeat(48)} hoje="2026-12-15" dataMin="2026-12-08" dataMax="2026-12-22" versao={1} receita={RECEITA_PADRAO} ultimas={[]} inicial={{ responsavel: 'João', grandes: 30, brotinhos: 20, malte: true }} />));
+    const html = limpo(renderToString(<CalculadoraDeMassa token={'t'.repeat(48)} hoje="2026-12-15" dataMin="2026-12-08" dataMax="2026-12-22" versao={1} receita={RECEITA_PADRAO} ultimas={[]} inicial={{ responsavel: 'João', grandes: 30, brotinhos: 20 }} />));
     for (const id of ['resumo-da-producao', 'secao-biga', 'secao-final', 'secao-resumo', 'secao-mistura', 'orientacao-malte', 'imprimir', 'baixar-pdf', 'registrar']) expect(html).toContain(`data-testid="${id}"`);
     expect(html).toContain('data-origem="TEORICO"');
     expect(html).toContain('15 kg 400 g'); // 30 × 380 + 20 × 200
     expect(html).toContain('Biga preparada (toda a da etapa 1)');
     expect(html).toContain('Colocar a biga na masseira.');
     expect(html).toContain('Adicionar o óleo por último.');
-    expect(html).toContain('grandes=30&amp;brotinhos=20&amp;malte=1');
+    expect(html).toContain('grandes=30&amp;brotinhos=20&amp;data=');
+    expect(html).not.toContain('malte=');
     expect(html).toContain('hidratação total 52%');
   });
 
   it('painel: a receita mostra qual rendimento vale; só quem pode vê o botão de alterar', () => {
     const admin = limpo(renderToString(<ReceitaDeMassaConfig versao={1} receita={RECEITA_PADRAO} versoes={[]} podeEditar />));
-    expect(admin).toContain('Rendimento em uso: TEÓRICO (15 kg 713 g sem malte)');
+    expect(admin).toContain('Rendimento em uso: TEÓRICO (15 kg 738 g)');
     expect(admin).toContain('data-testid="editar-receita"');
     expect(admin).toContain('Farinha Graziella');
+    expect(admin).not.toContain('opcional');
     const gerente = limpo(renderToString(<ReceitaDeMassaConfig versao={2} receita={{ ...RECEITA_PADRAO, rendimentoRealG: 15480 }} versoes={[{ versao: 2, mudancas: ['Rendimento real: não aferido → 15.480 g'], motivo: 'Pesagem de 10/12', por: 'Admin', em: '2026-12-10T12:00:00Z' }]} podeEditar={false} />));
-    expect(gerente).toContain('Rendimento em uso: REAL aferido (15 kg 480 g sem malte)');
+    expect(gerente).toContain('Rendimento em uso: REAL aferido (15 kg 480 g)');
     expect(gerente).not.toContain('data-testid="editar-receita"');
     expect(gerente).toContain('Pesagem de 10/12');
   });

@@ -94,7 +94,7 @@ export async function registrarProducao(
   if (!pedido.ok) return { ok: false, reason: pedido.reason };
 
   const { versao, receita } = await receitaVigente();
-  const calculo = calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos, malte: input.malte === true });
+  const calculo = calcularReceita(receita, { grandes: pedido.grandes, brotinhos: pedido.brotinhos, malte: true });
   const userId = autor.tipo === 'usuario' ? autor.user.id : null;
   const linha = await prisma.pizzaDoughProduction.create({
     data: {

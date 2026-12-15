@@ -61,7 +61,6 @@ export function gerarPdfDaReceita(d: DadosDoPdfDaReceita): Uint8Array {
     ['Farinha total', formatarPeso(c.farinhaTotalG)],
     ['Fator de multiplicação', formatarFator(c.fator)],
     ['Peso estimado da biga', formatarPeso(c.pesoDaBigaG)],
-    ['Malte', c.malte ? 'Sim' : 'Não'],
   ]);
   y += 4;
   paragrafo(c.rendimentoOrigem === 'REAL'
@@ -82,7 +81,7 @@ export function gerarPdfDaReceita(d: DadosDoPdfDaReceita): Uint8Array {
   titulo('Ordem de mistura da massa final');
   r.ordemDeMistura.forEach((p, i) => paragrafo(`${i + 1}. ${p}`));
   if (r.fechoDaMistura) paragrafo(r.fechoDaMistura);
-  if (c.malte) paragrafo('Malte: a etapa de incorporação segue a orientação técnica da produção.', CINZA);
+  paragrafo('Malte: a etapa de incorporação segue a orientação técnica da produção.', CINZA);
 
   const p = parametrosDaFormulacao(r);
   const gerado = (d.geradoEm ?? new Date()).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
