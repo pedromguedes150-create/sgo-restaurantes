@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Pizza, Wheat } from 'lucide-react';
+import { Calculator, Pizza, Wheat } from 'lucide-react';
 import { SgoKpi, SgoKpis } from '@/components/sgo/sgo-kpi';
 import { SgoBar } from '@/components/sgo/sgo-bar';
 import { getSessionUser } from '@/lib/auth/session';
@@ -16,6 +16,11 @@ import { garantirTokenPublico, unidadesComPizzaria } from '@/lib/pizzas/acesso';
 import { ehPeriodo, inicioDoPeriodo, painelDePizzas, PERIODOS_EM_DIAS } from '@/lib/pizzas/painel';
 import { painelDeMassas } from '@/lib/pizzas/massas';
 import { emBR, rotuloDoCanal } from '@/lib/pizzas/tipos';
+import { PODE_ALTERAR_RECEITA, garantirTokenDaCalculadora, historicoDeProducao, receitaVigente, versoesDaReceita } from '@/lib/pizzas/producao-massa';
+import { FORMATO_DE_DATA } from '@/lib/pizzas/receita-massa';
+import { ReceitaDeMassaConfig } from '@/components/pizzas/receita-massa-config';
+import { ProducaoMassaHistorico } from '@/components/pizzas/producao-massa-historico';
+import { FormDatePicker } from '@/components/ui/ds/form-controls';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +35,7 @@ export const dynamic = 'force-dynamic';
 export default async function PizzasPage({
   searchParams,
 }: {
-  searchParams: { unit?: string; periodo?: string; aba?: string };
+  searchParams: { unit?: string; periodo?: string; aba?: string; responsavel?: string; de?: string; ate?: string; todas?: string };
 }) {
   const user = (await getSessionUser())!;
   const unidades = await unidadesComPizzaria(user);
@@ -39,7 +44,7 @@ export default async function PizzasPage({
   const unidade = unidades.find((u) => u.id === searchParams.unit) ?? unidades[0];
   const dias = ehPeriodo(searchParams.periodo) ? Number(searchParams.periodo) : 30;
   /* Aba "Pizzas" é a tela de sempre; "Massas" entrou AO LADO dela. */
-  const aba = searchParams.aba === 'massas' ? 'massas' : 'pizzas';
+  const aba = searchParams.aba === 'massas' ? 'massas' : searchParams.aba === 'producao' ? 'producao' : 'pizzas';
   const podeCorrigirMassas = ['MANAGER', 'SUPERVISOR', 'ADMIN', 'CEO'].includes(user.role);
   const podeCorrigirFechamento = ['MANAGER', 'SUPERVISOR', 'ADMIN', 'CEO'].includes(user.role);
 
@@ -50,6 +55,22 @@ export default async function PizzasPage({
     painelDePizzas(unidade.id, janela),
     aba === 'massas' ? painelDeMassas(unidade.id, janela) : null,
   ]);
+
+  /* Aba "Produção de massa" (v1.252.0): link próprio da calculadora, histórico e receita. */
+  const filtroProd = {
+    responsavel: (searchParams.responsavel ?? '').trim().slice(0, 80),
+    de: FORMATO_DE_DATA.test(searchParams.de ?? '') ? searchParams.de! : janela.de,
+    ate: FORMATO_DE_DATA.test(searchParams.ate ?? '') ? searchParams.ate! : '',
+    todas: searchParams.todas === '1' && unidades.length > 1,
+  };
+  const producao = aba === 'producao'
+    ? await Promise.all([
+        garantirTokenDaCalculadora(unidade.id),
+        receitaVigente(),
+        versoesDaReceita(),
+        historicoDeProducao(user, { unitIds: filtroProd.todas ? unidades.map((u) => u.id) : [unidade.id], responsavel: filtroProd.responsavel, de: filtroProd.de, ate: filtroProd.ate || undefined }),
+      ])
+    : null;
 
   const maiorSabor = painel.porSabor[0]?.total ?? 0;
   const maiorTamanho = Math.max(...painel.porTamanho.map((t) => t.total), 0);
@@ -71,6 +92,7 @@ export default async function PizzasPage({
         tabs={[
           { label: 'Pizzas', icon: <Pizza className="h-3.5 w-3.5" />, href: `/modulos/pizzas?unit=${unidade.id}&periodo=${dias}&aba=pizzas`, active: aba === 'pizzas', testId: 'aba-pizzas' },
           { label: 'Massas e desperdícios', icon: <Wheat className="h-3.5 w-3.5" />, href: `/modulos/pizzas?unit=${unidade.id}&periodo=${dias}&aba=massas`, active: aba === 'massas', testId: 'aba-massas' },
+          { label: 'Produção de massa', icon: <Calculator className="h-3.5 w-3.5" />, href: `/modulos/pizzas?unit=${unidade.id}&periodo=${dias}&aba=producao`, active: aba === 'producao', testId: 'aba-producao' },
         ]}
       />
 
@@ -94,7 +116,37 @@ export default async function PizzasPage({
         ))}
       </div>
 
-      <PizzaLinkCard token={token} />
+      {aba !== 'producao' && <PizzaLinkCard token={token} />}
+
+      {producao && (
+        <>
+          <PizzaLinkCard
+            token={producao[0]}
+            caminho="/pizzas/producao"
+            titulo="Link da Calculadora de Produção de Massa"
+            descricao="Link próprio, sem login e já amarrado a esta unidade. Quem produz informa as bolas e recebe a receita calculada; a formulação não pode ser alterada por ele."
+          />
+          <form method="get" className="sgo-panel sgo-panel--solid flex flex-wrap items-end gap-3 p-3" data-testid="filtros-da-producao">
+            <input type="hidden" name="unit" value={unidade.id} />
+            <input type="hidden" name="aba" value="producao" />
+            <input type="hidden" name="periodo" value={dias} />
+            <label className="flex min-w-[12rem] flex-1 flex-col gap-1">
+              <span className="sgo-label">Responsável</span>
+              <input name="responsavel" defaultValue={filtroProd.responsavel} maxLength={80} placeholder="Nome" className="h-10 rounded-control border border-line-strong bg-surface px-3 text-sm text-ink-900" />
+            </label>
+            <FormDatePicker name="de" label="De" defaultValue={filtroProd.de} />
+            <FormDatePicker name="ate" label="Até" defaultValue={filtroProd.ate} />
+            {unidades.length > 1 && (
+              <label className="flex min-h-10 items-center gap-2 text-sm text-ink-900">
+                <input type="checkbox" name="todas" value="1" defaultChecked={filtroProd.todas} className="h-4 w-4" /> Todas as unidades
+              </label>
+            )}
+            <button type="submit" className="sgo-btn sgo-btn--primary">Filtrar</button>
+          </form>
+          <ProducaoMassaHistorico linhas={producao[3]} variasUnidades={filtroProd.todas} />
+          <ReceitaDeMassaConfig versao={producao[1].versao} receita={producao[1].receita} versoes={producao[2]} podeEditar={PODE_ALTERAR_RECEITA.includes(user.role)} />
+        </>
+      )}
 
       {massas && (
         <MassasPainel painel={massas} unitId={unidade.id} hoje={hoje} dias={dias} podeCorrigir={podeCorrigirMassas} />

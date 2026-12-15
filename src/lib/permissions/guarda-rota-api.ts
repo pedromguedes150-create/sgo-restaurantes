@@ -188,6 +188,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   // perfil que corrige também é conferido em portaDaSessao (massas.ts).
   '/api/pizzas/gestao': { modulo: 'PIZZAS', exigir: 'editar' },
   '/api/pizzas/massas/gestao': { modulo: 'PIZZAS', exigir: 'editar' },
+  // Receita padrão da massa: só ADMIN/CEO, conferido em salvarReceita (producao-massa.ts).
+  '/api/pizzas/producao/gestao': { modulo: 'PIZZAS', exigir: 'editar' },
 
   /* O importador e a configuração de participantes são portas diferentes: quem
      importa a planilha do mês não precisa poder mudar QUEM entra no consolidado. */
@@ -311,6 +313,7 @@ export const FORA_DA_MATRIZ: Record<string, string> = {
   '/api/higiene': 'PÚBLICA — o QR do banheiro é lido por cliente, sem login',
   '/api/pizzas': 'PÚBLICA — fechamento preenchido por link interno, sem login; a unidade vem do token da URL (src/lib/pizzas/acesso.ts: unidadePorToken)',
   '/api/pizzas/massas': 'PÚBLICA — massas/desperdícios/contagem pelo mesmo link interno, sem login; só o dia ATUAL (src/lib/pizzas/massas.ts: podeMexerNoDia)',
+  '/api/pizzas/producao': 'PÚBLICA — Calculadora de Produção de Massa pelo link próprio, sem login; a unidade vem do token (src/lib/pizzas/producao-massa.ts: unidadeDaCalculadora); só calcula e registra produção, não altera a receita',
   '/api/communications/pending': 'os comunicados pendentes do próprio usuário',
   '/api/products/export': 'só ADMIN/CEO/SUPERVISOR no próprio handler (products/export/route.ts), igual ao padrão de CONFIG_PRODUCTS; handler sem req',
 };

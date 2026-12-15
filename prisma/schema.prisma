@@ -26,36 +26,39 @@ enum Role {
 
 /// Unidade (restaurante). Toda lógica diária usa a data operacional desta unidade.
 model Unit {
-  id               String            @id @default(cuid())
-  name             String
-  code             String            @unique // sigla curta p/ exibição
-  address          String?
-  cnpj             String?
+  id                  String            @id @default(cuid())
+  name                String
+  code                String            @unique // sigla curta p/ exibição
+  address             String?
+  cnpj                String?
   /// Razão social correspondente na API do RH (para casar/sincronizar colaboradores)
-  rhUnitName       String?
+  rhUnitName          String?
   /// Razões sociais ADICIONAIS do RH lidas pela sincronização desta unidade (v1.166.0). A principal segue em rhUnitName.
-  rhSources        UnitRhSource[]
+  rhSources           UnitRhSource[]
   /// Fuso da unidade (exibição). Banco grava em UTC. Padrão America/Sao_Paulo.
-  timezone         String            @default("America/Sao_Paulo")
+  timezone            String            @default("America/Sao_Paulo")
   /// Hora de corte da data operacional (0-23). Padrão 04:00 (regra nº 4).
-  cutoffHour       Int               @default(4)
+  cutoffHour          Int               @default(4)
   /// Só a unidade com pizzaria enxerga o Controle de Pizzas. É marcador de
   /// cadastro, e não o nome da unidade fixo no código: corrigir a grafia de
   /// "Jardim Teresópolis" não pode derrubar o módulo.
-  hasPizzeria      Boolean           @default(false)
+  hasPizzeria         Boolean           @default(false)
   /// Tipo de operação (v1.155.0) — decide quais itens da visita operacional se
   /// aplicam. Pizzaria continua sendo o marcador `hasPizzeria` (adicional).
-  operationType    UnitOperationType @default(RESTAURANTE)
+  operationType       UnitOperationType @default(RESTAURANTE)
   /// Dias em que a unidade FUNCIONA (0=dom..6=sáb), v1.157.0. Padrão: os 7 dias.
   /// Dia fora da lista não gera checklist — e por isso não vira "não realizado"
   /// (pedido do Pedro: a unidade Produtos abre de segunda a sexta).
-  operatingDays    Int[]             @default([0, 1, 2, 3, 4, 5, 6])
+  operatingDays       Int[]             @default([0, 1, 2, 3, 4, 5, 6])
   /// Segredo do link interno de fechamento de pizzas (sem login). Trocar o
   /// valor revoga o link antigo.
-  pizzaPublicToken String?           @unique
-  active           Boolean           @default(true)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  pizzaPublicToken    String?           @unique
+  /// Segredo do link da Calculadora de Produção de Massa (v1.252.0) — próprio,
+  /// separado do link de fechamento: quem produz a massa não fecha vendas.
+  pizzaDoughCalcToken String?           @unique
+  active              Boolean           @default(true)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   memberships               UnitMembership[]
   auditLogs                 AuditLog[]
@@ -123,6 +126,7 @@ model Unit {
   pizzaDoughWastes          PizzaDoughWaste[]
   pizzaDoughCounts          PizzaDoughCount[]
   pizzaDoughChanges         PizzaDoughChange[]
+  pizzaDoughProductions     PizzaDoughProduction[]
   payoutDeliveries          PayoutDelivery[]
   stockLots                 StockLot[]
 
@@ -4926,6 +4930,59 @@ model PizzaDoughChange {
   @@index([unitId, operationalDate])
   @@index([entityId])
   @@map("pizza_dough_changes")
+}
+
+// ===== Calculadora de Produção de Massa (v1.252.0) ===========================
+/// Versões da receita padrão da massa (biga + massa final). A receita é da
+/// REDE, não da unidade. Sem linha nenhuma vale a receita embutida no código
+/// (versão 1); cada alteração do Administrador cria uma versão nova — a
+/// anterior fica, porque a produção registrada aponta para a versão que usou.
+model PizzaDoughRecipeVersion {
+  id            String   @id @default(cuid())
+  version       Int      @unique
+  /// A receita inteira (src/lib/pizzas/receita-massa.ts: ReceitaDeMassa).
+  data          Json
+  /// O que mudou em relação à versão anterior, em frases.
+  changes       String[]
+  reason        String?
+  createdById   String?
+  createdByName String
+  createdAt     DateTime @default(now())
+
+  @@map("pizza_dough_recipe_versions")
+}
+
+/// Produção de massa registrada pelo link (ou pelo painel). RETRATO: guarda os
+/// insumos calculados e a versão da receita — mudar a receita depois não
+/// reescreve o que foi produzido.
+model PizzaDoughProduction {
+  id             String   @id @default(cuid())
+  unitId         String
+  responsible    String
+  /// 'YYYY-MM-DD'
+  productionDate String
+  largeBalls     Int
+  smallBalls     Int
+  malt           Boolean  @default(false)
+  largeWeightG   Int
+  smallWeightG   Int
+  totalWeightG   Float
+  factor         Float
+  yieldG         Float
+  /// 'REAL' (aferido) ou 'TEORICO' (estimativa nominal).
+  yieldSource    String
+  recipeVersion  Int
+  /// { biga: [...], final: [...], resumo: [...], pesoDaBigaG, farinhaTotalG }
+  ingredients    Json
+  /// 'LINK' ou 'PAINEL'
+  origin         String   @default("LINK")
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId, productionDate])
+  @@map("pizza_dough_productions")
 }
 
 // ===== Despesas — retiradas do COFRE da unidade (v1.136.0) ==================

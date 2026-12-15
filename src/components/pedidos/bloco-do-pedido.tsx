@@ -22,7 +22,7 @@ export function CabecalhoDoPedido({ pedido, mostrarUnidade = true }: { pedido: P
   );
 }
 
-export function BlocoDoSetor({ secao, acoes, acaoDaLinha }: { secao: SecaoDoPedido; acoes?: ReactNode; acaoDaLinha?: (secao: SecaoDoPedido, indice: number) => ReactNode }) {
+export function BlocoDoSetor({ secao, acoes, acaoDaLinha, mostrarLinha }: { secao: SecaoDoPedido; acoes?: ReactNode; acaoDaLinha?: (secao: SecaoDoPedido, indice: number) => ReactNode; /** Busca por insumo (v1.252.0): a linha que não casa some, e as que ficam guardam o número de sempre. */ mostrarLinha?: (linha: string) => boolean }) {
   return (
     <div className="rounded-lg border border-line bg-surface" data-testid="bloco-setor">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-sunken px-3 py-2">
@@ -33,7 +33,7 @@ export function BlocoDoSetor({ secao, acoes, acaoDaLinha }: { secao: SecaoDoPedi
         </span>
       </div>
       <ol className="list-decimal space-y-0.5 px-8 py-2 text-sm text-ink-900">
-        {secao.lines.map((l, i) => <li key={i} className="break-inside-avoid break-words">{l}{acaoDaLinha?.(secao, i)}</li>)}
+        {secao.lines.map((l, i) => (mostrarLinha && !mostrarLinha(l) ? null : <li key={i} value={i + 1} className="break-inside-avoid break-words">{l}{acaoDaLinha?.(secao, i)}</li>))}
       </ol>
       <p className="hidden break-inside-avoid border-t border-line px-3 py-1 text-xs font-semibold text-ink-700 print:block" data-testid="fim-do-bloco">Fim de {secao.sectorName.toUpperCase()} — {secao.lines.length} {secao.lines.length === 1 ? 'item' : 'itens'}. Confira a contagem.</p>
       {(secao.receivedByName || secao.attendedByName) && (
@@ -48,7 +48,7 @@ export function BlocoDoSetor({ secao, acoes, acaoDaLinha }: { secao: SecaoDoPedi
 }
 
 /** Os blocos agrupados por destino (Fábrica · CD · Almoxarifado), cada grupo com o seu título — v1.187.0. */
-export function BlocosDoPedido({ pedido, acoesDaSecao, acaoDaLinha }: { pedido: PedidoDaTela; acoesDaSecao?: (s: SecaoDoPedido) => ReactNode; acaoDaLinha?: (s: SecaoDoPedido, indice: number) => ReactNode }) {
+export function BlocosDoPedido({ pedido, acoesDaSecao, acaoDaLinha, mostrarLinha }: { pedido: PedidoDaTela; acoesDaSecao?: (s: SecaoDoPedido) => ReactNode; acaoDaLinha?: (s: SecaoDoPedido, indice: number) => ReactNode; mostrarLinha?: (linha: string) => boolean }) {
   const grupos = agruparPorDestino(pedido.secoes);
   if (grupos.length === 0) return <p className="rounded-lg border border-dashed border-line p-3 text-sm text-ink-500" data-testid="sem-blocos">Pedido sem itens por setor — só a observação.</p>;
   return (
@@ -56,7 +56,7 @@ export function BlocosDoPedido({ pedido, acoesDaSecao, acaoDaLinha }: { pedido: 
       {grupos.map((g) => (
         <section key={g.destino} className="space-y-2" data-testid={`grupo-${g.destino}`}>
           {grupos.length > 1 && <h3 className="sgo-type-13 font-semibold text-brand">{g.rotulo.toUpperCase()}</h3>}
-          {g.setores.map((s) => <BlocoDoSetor key={s.id} secao={s} acoes={acoesDaSecao?.(s)} acaoDaLinha={acaoDaLinha} />)}
+          {g.setores.map((s) => <BlocoDoSetor key={s.id} secao={s} acoes={acoesDaSecao?.(s)} acaoDaLinha={acaoDaLinha} mostrarLinha={mostrarLinha} />)}
         </section>
       ))}
     </div>
