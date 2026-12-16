@@ -127,6 +127,32 @@ describe('Os três motivos de exclusão', () => {
   });
 });
 
+describe('Troca de fornecedor: cada nota aparece no máximo num lugar', () => {
+  /* O caso do Daniel (16/12): contrato da Ultragaz venceu, a unidade seguiu
+     comprando dela e depois fechou com a Nacional. O contrato antigo reclamava
+     das notas da Nacional e vice-versa. */
+  it('nota que entrou no contrato novo não vira sobra do antigo', async () => {
+    await prisma.gasContract.create({ data: { unitId: unidade, supplierId: ultragaz, startDate: '2024-09-10', endDate: '2025-09-09', quantityKg: 1000, pricePerKg: 5 } });
+    await nota('2024-10-01', 300);
+    const c = await meu();
+    expect(c.foraDoContrato).toHaveLength(0);
+  });
+
+  it('nota do outro fornecedor, coberta pelo contrato DELE, não vira aviso', async () => {
+    await prisma.gasContract.create({ data: { unitId: unidade, supplierId: nacional, startDate: '2023-12-01', endDate: '2024-12-01', quantityKg: 1000, pricePerKg: 5 } });
+    await nota('2024-01-10', 200, nacional);
+    const c = await meu();
+    expect(c.foraDoContrato).toHaveLength(0);
+  });
+
+  it('compra de fornecedor SEM contrato no dia segue listada como outro fornecedor', async () => {
+    await prisma.gasContract.create({ data: { unitId: unidade, supplierId: nacional, startDate: '2024-06-01', endDate: '2025-06-01', quantityKg: 1000, pricePerKg: 5 } });
+    await nota('2023-10-01', 150, nacional);
+    const c = await meu();
+    expect(c.foraDoContrato.map((f) => f.motivo)).toEqual(['OUTRO_FORNECEDOR']);
+  });
+});
+
 describe('As bordas da janela são inclusivas', () => {
   it('o primeiro e o último dia do contrato contam', async () => {
     await nota(INICIO, 10);

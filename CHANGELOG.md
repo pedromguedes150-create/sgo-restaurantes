@@ -9,6 +9,12 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.252.2 — 2026-12-16 (Gás: avisos do contrato depois da troca de fornecedor)
+- Contrato VENCIDO saiu do quadro "Contratos vigentes" da aba Contratos (segue na lista de baixo, marcado "vencido").
+- Nota que já entrou em OUTRO contrato da unidade (mesmo fornecedor, dentro do período dele) não aparece mais como sobra em contrato nenhum.
+- Compra de outro fornecedor durante o contrato deixou de ser aviso âmbar com "corrija": virou uma linha discreta e recolhida ("N kg comprados de outro fornecedor durante este contrato"). O aviso âmbar fica para fora do período e nota sem fornecedor.
+- A conta do % cumprido não mudou.
+
 ## v1.252.1 — 2026-12-15 (Calculadora de massa: o malte é obrigatório)
 - O **malte faz parte da receita** e entra em toda produção: saiu a pergunta "Utilizar malte?" do link e o "(opcional)" da receita. O rendimento teórico passa a ser 15.738 g (a receita completa), e o rendimento real a gravar é o da receita completa, já com o malte.
 
