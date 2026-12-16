@@ -157,6 +157,10 @@ export async function listGasContracts(user: SessionUser, opts: { activeOnly?: b
     select: { id: true, unitId: true, supplierId: true, operationalDate: true, quantityKg: true, supplier: { select: { name: true } } },
   });
 
+  const cobertaPorOutro = (n: (typeof notas)[number], contratoId: string) =>
+    contracts.some((o) => o.id !== contratoId && o.unitId === n.unitId && o.supplierId === n.supplierId
+      && n.operationalDate >= o.startDate && n.operationalDate <= o.endDate);
+
   const out: GasContractRow[] = [];
   for (const c of contracts) {
     const daUnidade = notas.filter((n) => n.unitId === c.unitId);
@@ -167,6 +171,12 @@ export async function listGasContracts(user: SessionUser, opts: { activeOnly?: b
       const noPeriodo = n.operationalDate >= c.startDate && n.operationalDate <= c.endDate;
       const doFornecedor = n.supplierId === c.supplierId;
       if (noPeriodo && doFornecedor) { purchasedKg += Number(n.quantityKg); continue; }
+
+      /* A nota que JÁ ENTROU em outro contrato da unidade (mesmo fornecedor,
+         dentro do período dele) não é sobra de ninguém: é a renovação ou a
+         troca de fornecedor funcionando. Sem isto, trocar de fornecedor fazia
+         o contrato antigo reclamar das notas do novo, e o novo das do antigo. */
+      if (cobertaPorOutro(n, c.id)) continue;
 
       /* Nota de OUTRO fornecedor e FORA do período não diz nada sobre este
          contrato — listá-la encheria a tela de ruído. Só entra no aviso o que

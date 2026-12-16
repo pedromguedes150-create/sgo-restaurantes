@@ -244,11 +244,31 @@ const MOTIVO: Record<string, string> = {
 };
 
 function ForaDoContrato({ contrato }: { contrato: GasContractUI }) {
-  const fora = contrato.foraDoContrato ?? [];
-  if (fora.length === 0) return null;
-  const total = contrato.foraDoContratoKg ?? 0;
+  const todas = contrato.foraDoContrato ?? [];
+  /* Compra de OUTRO fornecedor durante o contrato não é erro de lançamento a
+     corrigir: é informação (comprou por fora). Fica numa linha discreta e
+     recolhida. O aviso âmbar é só para o que pede conserto. */
+  const porFora = todas.filter((f) => f.motivo === 'OUTRO_FORNECEDOR');
+  const fora = todas.filter((f) => f.motivo !== 'OUTRO_FORNECEDOR');
+  const total = Math.round(fora.reduce((s, f) => s + f.kg, 0) * 100) / 100;
+  const totalPorFora = Math.round(porFora.reduce((s, f) => s + f.kg, 0) * 100) / 100;
+  const dataBR = (d: string) => d.split('-').reverse().join('/');
   return (
-    <div className="mt-1.5 rounded-lg border border-warning/40 bg-warning-bg p-2">
+    <>
+    {porFora.length > 0 && (
+      <details className="mt-1 sgo-type-11 text-ink-500" data-testid="compras-por-fora">
+        <summary className="cursor-pointer tabular-nums">
+          {totalPorFora.toLocaleString('pt-BR')} kg comprados de outro fornecedor durante este contrato ({porFora.length} nota{porFora.length > 1 ? 's' : ''})
+        </summary>
+        <ul className="mt-1 space-y-0.5">
+          {porFora.map((f) => (
+            <li key={f.id} className="tabular-nums">{dataBR(f.date)} · {f.kg.toLocaleString('pt-BR')} kg · {f.supplierName}</li>
+          ))}
+        </ul>
+      </details>
+    )}
+    {fora.length > 0 && (
+    <div className="mt-1.5 rounded-lg border border-warning/40 bg-warning-bg p-2" data-testid="fora-do-contrato">
       <p className="sgo-type-11 font-semibold text-ink-900">
         {total.toLocaleString('pt-BR')} kg desta unidade NÃO entraram neste contrato
         {fora.length > 1 ? ` (${fora.length} lançamentos)` : ''}
@@ -265,6 +285,8 @@ function ForaDoContrato({ contrato }: { contrato: GasContractUI }) {
         Corrija o período do contrato, a data da nota ou o fornecedor dela — conforme o motivo acima.
       </p>
     </div>
+    )}
+    </>
   );
 }
 
@@ -423,7 +445,9 @@ function ContractsTab({ contracts, units, suppliers, canManage, isAdmin }: { con
         </Sheet>
       )}
 
-      <ContractProgress contracts={contracts.filter((c) => c.active)} />
+      {/* Vigente = ativo E dentro do período, a mesma regra do Dashboard. O
+          vencido continua na lista de baixo, marcado "vencido". */}
+      <ContractProgress contracts={contracts.filter((c) => c.active && !c.expired)} />
 
       <div className="space-y-1.5">
         {contracts.map((c) => (
