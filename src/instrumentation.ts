@@ -136,6 +136,9 @@ export async function register() {
     /* v1.233.0 — Pedidos de serviço: fila de envio a cada minuto e consulta aos destinos a cada 5 min (mesmo cuidado com o Edge). */
     const { agendarServicos } = await import('@/lib/servicos/agendador');
     agendarServicos();
+    /* v1.253.0 — termos de mudança de horário: consulta o ZapSign a cada 3 min (inerte sem token/modelo). */
+    const { agendarTermosDeEscala } = await import('@/lib/termos-escala/agendador');
+    agendarTermosDeEscala();
   }
   setInterval(() => { void situacoesRh(); }, 60 * 60 * 1000);
 

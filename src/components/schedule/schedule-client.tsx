@@ -136,6 +136,8 @@ export function ScheduleClient({ units, selectedUnitId, year, month, grid, colla
       const res = await fetch('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { alert(data.error ?? 'Falha'); return false; }
+      /* v1.253.0 — a mudança de quem já tem escala vira um termo: leva para a tela das assinaturas. */
+      if (data.termo?.id) { router.push(`/modulos/pessoas/termos/${data.termo.id}`); return true; }
       router.refresh(); return true;
     } finally { setBusy(false); }
   }

@@ -5,7 +5,8 @@ import { recusaDeAba } from '@/lib/permissions/guarda-abas';
 import { getSessionUser } from '@/lib/auth/session';
 import { requestContext } from '@/lib/auth/service';
 import { saveSchedulePattern, deleteSchedulePattern, setActual, clearActual, fillActualFromPlan, type SchedResult } from '@/lib/schedule';
-import { salvarEscalaDoColaborador, encerrarEscala } from '@/lib/schedule/employee';
+import { encerrarEscala } from '@/lib/schedule/employee';
+import { solicitarMudancaDeEscala } from '@/lib/termos-escala/termos';
 import { migrarEscalasLegadas } from '@/lib/schedule/migrate';
 import { salvarFolgasEmLote } from '@/lib/schedule/folgas-lote';
 
@@ -47,10 +48,24 @@ export async function POST(req: Request) {
 
   /* A escala com VIGÊNCIA responde antes: ela tem mensagem própria, e a
      genérica ("Dados inválidos") esconderia justamente o que falta preencher. */
-  if (b.action === 'saveEmployeeSchedule' || b.action === 'endEmployeeSchedule') {
-    const res = b.action === 'saveEmployeeSchedule'
-      ? await salvarEscalaDoColaborador(user, b, ctx)
-      : await encerrarEscala(user, String(b.collaboratorId ?? ''), String(b.unitId ?? ''), String(b.lastDay ?? ''), ctx);
+  /* v1.253.0 — gravar a escala passa pela porta do TERMO: quem já tem escala
+     e muda o horário gera um termo no ZapSign; a escala só é aplicada quando
+     todos assinam. Sem a integração ligada, aplica na hora, como sempre. */
+  if (b.action === 'saveEmployeeSchedule') {
+    const res = await solicitarMudancaDeEscala(user, b, { semTermo: b.semTermo === true }, ctx);
+    if (!res.ok) {
+      const http = { FORBIDDEN: 403, INVALID: 400, PENDENTE: 409, ZAPSIGN: 502 }[res.reason];
+      return NextResponse.json(
+        { error: res.message ?? (res.reason === 'FORBIDDEN' ? 'Sem permissão' : 'Dados inválidos'), reason: res.reason, termoId: res.termoId ?? null },
+        { status: http },
+      );
+    }
+    if (!res.aplicado) return NextResponse.json({ ok: true, termo: res.termo });
+    return NextResponse.json({ ok: true, id: res.id, substituiu: res.substituiu });
+  }
+
+  if (b.action === 'endEmployeeSchedule') {
+    const res = await encerrarEscala(user, String(b.collaboratorId ?? ''), String(b.unitId ?? ''), String(b.lastDay ?? ''), ctx);
     if (!res.ok) {
       return NextResponse.json(
         { error: res.message ?? (res.reason === 'FORBIDDEN' ? 'Sem permissão' : 'Dados inválidos'), reason: res.reason },

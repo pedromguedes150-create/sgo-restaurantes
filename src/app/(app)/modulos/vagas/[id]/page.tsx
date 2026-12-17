@@ -12,6 +12,9 @@ import { alertasDaVaga, caminhoDaVaga, duracao, explicacaoDoEvento, foraDoPrazo,
 import { resumoDosCurriculos, seloDoCurriculo } from '@/lib/vagas/curriculo-situacao';
 import { quemTrouxe } from '@/lib/vagas/painel';
 import { shortUnitName } from '@/lib/unit-name';
+import { candidatosDaVagaNoRh } from '@/lib/candidatos/rh';
+import { LinhaDeEtapas } from '@/components/candidatos/linha-de-etapas';
+import { sgoVagaId } from '@/lib/vagas/regras';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +29,8 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
   const v = perm.ver ? await getVaga(user, params.id) : null;
   if (!v) notFound();
 
+  /* v1.254.0 — os candidatos que o RH ligou a esta vaga. Só depois de a vaga ir ao RH; RH fora do ar = seção some. */
+  const candidatos = v.status === 'APROVADA' || v.status === 'CONCLUIDA' ? await candidatosDaVagaNoRh(user, v.unitId, sgoVagaId(v.number)) : null;
   const agora = new Date();
   const papel = papelNaVaga(user, perm, v.unitId);
   const acoes = acoesDaVaga(v.status, papel);
@@ -102,6 +107,25 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
           </ul>
         )}
       </section>
+
+      {/* ── Candidatos do RH nesta vaga ── */}
+      {candidatos && candidatos.length > 0 && (
+        <section className="sgo-panel sgo-panel--solid space-y-2 p-4 print:hidden" data-testid="candidatos-da-vaga">
+          <h2 className="text-sm font-bold text-ink-900">Candidatos no RH ({candidatos.length})</h2>
+          <ul className="divide-y divide-line">
+            {candidatos.map((c) => (
+              <li key={c.candidatoId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="min-w-[10rem] flex-1">
+                  <Link href={`/modulos/candidatos/${encodeURIComponent(c.candidatoId)}?unidade=${c.unitId}`} className="break-words text-sm font-semibold text-brand">{c.nome}</Link>
+                  <p className="text-xs text-ink-500">{[c.cargo, c.etapa || c.situacao].filter(Boolean).join(' · ')}</p>
+                  <div className="mt-1"><LinhaDeEtapas etapas={c.etapas} compacta /></div>
+                </div>
+                {c.precisaDoGerente && <StatusBadge tone="brand">É com você</StatusBadge>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ── Currículos ── */}
       <section className="sgo-panel sgo-panel--solid space-y-2 p-4" data-testid="curriculos">

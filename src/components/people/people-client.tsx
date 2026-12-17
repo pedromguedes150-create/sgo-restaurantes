@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge';
@@ -15,11 +14,12 @@ import { Group } from '@/components/ui/ds/group';
 import { Card, PanelHeader } from '@/components/sgo/panel';
 import { SgoModal } from '@/components/sgo/sgo-modal';
 import { LargeTitle } from '@/components/layout/page-chrome';
-import { CalendarCog, Building2, Eye } from 'lucide-react';
+import { Building2 } from 'lucide-react';
+import { ColaboradoresTab, type ColabDaLista, type InativoDaLista } from './colaboradores-tab';
 import { MultiSelect } from '@/components/ui/multi-select';
-import { EmployeeScheduleForm, type TipoDeEscala, type Turno, type EscalaAtual } from '@/components/schedule/employee-schedule-form';
+import type { TipoDeEscala, Turno, EscalaAtual } from '@/components/schedule/employee-schedule-form';
 
-export interface Collab { id: string; name: string; jobTitle: string | null; units: string[]; unitIds: string[] }
+export type Collab = ColabDaLista;
 /** A escala vigente da pessoa, para a linha dizer o que já está cadastrado. */
 export interface ConfigDaPessoa {
   tipo: string | null; folga: string; desde: string; horario: string | null;
@@ -48,8 +48,13 @@ const VAR_LABEL = { NONE: 'OK', ABSENCE: 'Falta', LATE: 'Atraso', SWAP: 'Troca' 
 export function PeopleClient({
   collaborators, vacations, schedule, canRequestVacation, abas = {},
   unidades = [], tipos = [], turnos = [], configs = {}, filtradoPor = [], total = 0, limite = 0, podeConfigurar = false,
-  podeEditarUnidades = false, subtitulo, ferramentas,
+  podeEditarUnidades = false, subtitulo, ferramentas, inativos = [], termoLigado = false, podeDispensarTermo = false,
 }: {
+  /** Colaboradores inativos do alcance (aba Inativos da lista). */
+  inativos?: InativoDaLista[];
+  /** Assinatura pelo ZapSign ligada: mudar a escala de quem já tem escala gera termo. */
+  termoLigado?: boolean;
+  podeDispensarTermo?: boolean;
   collaborators: Collab[]; vacations: Vac[]; schedule: Sched[]; canRequestVacation?: boolean; abas?: AcessoAbas;
   unidades?: UnidadeOpt[];
   tipos?: TipoDeEscala[];
@@ -71,8 +76,6 @@ export function PeopleClient({
   const router = useRouter();
   const [tab, setTab] = useState<'col' | 'fer' | 'esc'>(abaInicial(abas, 'PEOPLE', 'col') as 'col' | 'fer' | 'esc');
   const [busy, setBusy] = useState(false);
-  /** Colaborador aberto na folha de configuração de escala. */
-  const [aberto, setAberto] = useState<Collab | null>(null);
   /** Colaborador aberto na folha de "Editar unidades". */
   const [editandoUnidades, setEditandoUnidades] = useState<Collab | null>(null);
   const [unidadesSelecionadas, setUnidadesSelecionadas] = useState<string[]>([]);
@@ -145,31 +148,6 @@ export function PeopleClient({
         {limite > 0 && total > collaborators.length && <> · lista cortada em {limite} de {total} — refine pela unidade.</>}
       </p>
 
-      {ferramentas}
-
-      {/* Editar = modal do kit. O formulário de escala traz o próprio botão de salvar. */}
-      {aberto && (
-        <SgoModal open onClose={() => setAberto(null)} title={aberto.name} subtitle="Configuração de escala do colaborador" icon={<CalendarCog className="h-4 w-4" />} tone="brand" size="sm">
-          <EmployeeScheduleForm
-            unitId={aberto.unitIds[0] ?? ''}
-            unidades={unidades.filter((u) => aberto.unitIds.includes(u.id))}
-            pessoaFixa={{ id: aberto.id, name: aberto.name }}
-            atual={configs[aberto.id]?.atual ?? null}
-            pessoas={[{ id: aberto.id, name: aberto.name }]}
-            tipos={tipos}
-            turnos={turnos}
-            busy={busy}
-            post={async (p) => {
-              setBusy(true);
-              try {
-                const r = await fetch('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
-                if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.error ?? 'Falha'); return false; }
-                setAberto(null); router.refresh(); return true;
-              } finally { setBusy(false); }
-            }}
-          />
-        </SgoModal>
-      )}
 
       {editandoUnidades && (
         <SgoModal
@@ -206,76 +184,11 @@ export function PeopleClient({
       )}
 
       {tab === 'col' && (
-        <>
-          {/* Estado vazio FORA do grupo: dentro, a caixa emolduraria uma frase
-              e o texto ficaria sem respiro, parecendo um item da lista. */}
-          {collaborators.length === 0 && <p className="text-sm" style={{ color: 'var(--sgo-ink-2)' }}>Nenhum colaborador.</p>}
-          <Group>
-            {collaborators.map((c) => {
-              const cfg = configs[c.id];
-              const linha = (
-                <>
-                  <p className="font-semibold" style={{ color: 'var(--sgo-ink)' }}>{c.name}</p>
-                  <p className="text-xs" style={{ color: 'var(--sgo-ink-2)' }}>{c.jobTitle ?? '—'} · {c.units.join(', ')}</p>
-                  {/* O que já está cadastrado aparece na própria linha: sem isso,
-                      saber quem tem escala exigia abrir um por um. */}
-                  {cfg ? (
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--sgo-ink-2)' }}>
-                      <span className="font-semibold" style={{ color: 'var(--sgo-ink)' }}>{cfg.tipo ?? 'Escala'}</span>
-                      {cfg.horario ? ` · ${cfg.horario}` : ''} · {cfg.folga} · desde {cfg.desde}
-                    </p>
-                  ) : (
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--sgo-warn)' }}>Sem escala cadastrada</p>
-                  )}
-                </>
-              );
-              /* Perfil 360 (v1.153.0): o olho abre tudo sobre a pessoa — para
-                 qualquer perfil que vê a lista. */
-              const verPerfil = (
-                <Link
-                  href={`/modulos/pessoas/colaborador/${c.id}`}
-                  title="Ver perfil"
-                  aria-label={`Ver perfil de ${c.name}`}
-                  className="sgo-btn sgo-btn--icon sgo-btn--ghost shrink-0"
-                  data-testid="ver-perfil"
-                >
-                  <Eye className="h-4 w-4" />
-                </Link>
-              );
-              if (!podeConfigurar && !podeEditarUnidades) return <div key={c.id} className="flex items-center gap-2 p-3"><span className="min-w-0 flex-1">{linha}</span>{verPerfil}</div>;
-              /* Duas ações por linha (escala + unidades) não cabem dentro de UM
-                 <button> só — botão dentro de botão é HTML inválido e rouba o
-                 clique um do outro. A linha virou `div`, com cada ação como seu
-                 próprio botão; "Configurar escala" continua sendo a maior área
-                 clicável (é a ação do dia a dia), "Editar unidades" é o ícone à
-                 parte, só para o Admin. */
-              return (
-                <div key={c.id} className="flex w-full items-center gap-2 p-3 hover:bg-sunken">
-                  {podeConfigurar ? (
-                    <button type="button" title="Configurar escala" onClick={() => setAberto(c)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                      <span className="min-w-0 flex-1">{linha}</span>
-                      <CalendarCog className="h-4 w-4 shrink-0" style={{ color: 'var(--sgo-ink-2)' }} />
-                    </button>
-                  ) : (
-                    <span className="min-w-0 flex-1">{linha}</span>
-                  )}
-                  {verPerfil}
-                  {podeEditarUnidades && (
-                    <button
-                      type="button"
-                      title="Editar unidades"
-                      aria-label={`Editar unidades de ${c.name}`}
-                      onClick={() => { setEditandoUnidades(c); setUnidadesSelecionadas(c.unitIds); setErroUnidades(''); }}
-                      className="sgo-btn sgo-btn--icon sgo-btn--ghost shrink-0"
-                    >
-                      <Building2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </Group>
-        </>
+        <ColaboradoresTab
+          collaborators={collaborators} inativos={inativos} configs={configs} unidades={unidades} tipos={tipos} turnos={turnos}
+          podeConfigurar={podeConfigurar} podeEditarUnidades={podeEditarUnidades} termoLigado={termoLigado} podeDispensarTermo={podeDispensarTermo}
+          onEditarUnidades={(c) => { setEditandoUnidades(c); setUnidadesSelecionadas(c.unitIds); setErroUnidades(''); }}
+        />
       )}
 
       {tab === 'fer' && (
@@ -336,6 +249,8 @@ export function PeopleClient({
           </Group>
         </div>
       )}
+      {/* v1.253.0 — os atalhos do módulo vêm DEPOIS da lista: quem abre Pessoas vem ver as pessoas. */}
+      {ferramentas}
     </div>
   );
 }

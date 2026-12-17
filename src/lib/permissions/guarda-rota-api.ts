@@ -75,6 +75,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   /* v1.250.0 — Quadro Ideal: a porta é 'ver'; quem altera (ADMIN/CEO) é conferido na lib. */
   '/api/quadro-ideal': { modulo: 'QUADRO_IDEAL', exigir: 'ver' },
   '/api/vagas/[id]': { modulo: 'VAGAS', exigir: 'ver' },
+  /* v1.254.0 — Candidatos do RH: a porta é 'ver'; gravar ficha e agir exigem 'editar', conferido na lib (rh.ts). */
+  '/api/candidatos': { modulo: 'CANDIDATOS', exigir: 'ver' },
   '/api/vagas/[id]/curriculo/[cid]': { modulo: 'VAGAS', exigir: 'ver' },
 
   /* v1.233.0 — Pedidos de serviço: abrir, cancelar e avaliar são 'editar'; a lib confere QUEM (quem pediu, o Admin). */
@@ -225,6 +227,11 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/api-global/chaves': { modulo: 'CONFIG_INTEGRATIONS', exigir: 'editar' },
 
   '/api/schedule': { modulo: 'SCHEDULE', exigir: 'editar' },
+  /* v1.253.0 — termo de mudança de horário: agir no termo é da Escala; consultar histórico e o PDF é de Pessoas (+ escopo na lib) */
+  '/api/termos-escala': { modulo: 'SCHEDULE', exigir: 'editar' },
+  '/api/termos-escala/historico': { modulo: 'PEOPLE', exigir: 'ver' },
+  '/api/termos-escala/[id]/pdf': { modulo: 'PEOPLE', exigir: 'ver' },
+  '/api/zapsign/config': { modulo: 'CONFIG_INTEGRATIONS', exigir: 'editar' },
   '/api/schedule/absence': { modulo: 'SCHEDULE_TAB_ACTUAL', exigir: 'editar' },
   '/api/schedule/export': { modulo: 'SCHEDULE', exigir: 'ver' },
   '/api/schedule-changes': { modulo: 'SCHEDULE_SWAPS', exigir: 'editar' },

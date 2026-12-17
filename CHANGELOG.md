@@ -9,6 +9,23 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.254.0 — 2026-12-17 (Candidatos do RH dentro do SGO)
+- **Tela Candidatos** (Pessoas → Candidatos), na mesma proposta do SGO dos postos: o gerente vê os candidatos da unidade dele com a etapa de cada um; os que dependem dele vêm primeiro, com o selo "É com você". Abas Em andamento e Encerrados.
+- **Detalhe do candidato**: linha do tempo das etapas e a ficha desenhada a partir dos campos que o RH manda — campo novo no RH aparece sozinho, sem programar. Salvar manda só o que mudou; erro aparece embaixo do campo.
+- **Ações**: aprovar na Entrevista Técnica com assinatura desenhada na tela, avançar etapa e recusar com motivo. Com pendência, o botão fica desligado e a lista do que falta aparece embaixo.
+- **Na vaga**: a Solicitação de Vagas mostra os candidatos que o RH ligou àquela vaga.
+- **Segurança**: a unidade (CNPJ) e o nome do gerente saem do login, nunca da tela; o token do RH não vai ao navegador; nenhum valor da ficha é gravado no SGO (a auditoria guarda só quais campos foram enviados).
+- Usa o mesmo endereço e o mesmo token do envio de vagas ao RH. Unidade sem CNPJ no cadastro é avisada na tela.
+
+## v1.253.0 — 2026-12-17 (Colaboradores no formato dos postos; mudança de horário com termo assinado no ZapSign)
+- **Aba Colaboradores** refeita: números no topo (total, ativos, em férias, sem escala, termo aguardando), abas Ativos × Inativos, busca por nome/função/CPF, tabela com CPF, status, unidade e escala, e as ações na linha (ver perfil, mudar horário, unidades, menu com Histórico de escala). Os atalhos do módulo foram para baixo da lista.
+- **Mudar horário / escala gera termo**: quem JÁ tem escala não muda na hora. O SGO monta o termo (PDF), cria o documento no ZapSign com dois signatários (colaborador e gestor) e guarda o pedido. Só quando os dois assinam a escala nova é aplicada, a partir da data pedida (ou do dia da última assinatura, se vier depois).
+- **Tela do termo** com QR e link de cada assinatura (o cadastro não tem telefone/e-mail do colaborador), situação de cada um, "Atualizar situação" e "Cancelar termo" com motivo; lista de termos em Pessoas → Termos; PDF assinado guardado no SGO.
+- **Sem termo**: primeiro cadastro da pessoa, mudança que não altera o que o termo descreve, integração desligada, ou dispensa do Administrador (auditada).
+- **Configuração** em APIs & Integrações → ZapSign: token (só mascarado), teste de conexão e o texto do termo com campos {{NOME}}, {{HORARIO_ATUAL}}, {{HORARIO_NOVO}}… Sem token ou sem texto, o termo fica desligado.
+- O SGO consulta o ZapSign a cada 3 minutos; os webhooks da conta (que apontam para o sistema do RH) não são alterados.
+- Corrigido: "desde 31/10" na linha de quem tem escala valendo desde 01/11 (data lida no fuso do servidor).
+
 ## v1.252.2 — 2026-12-16 (Gás: avisos do contrato depois da troca de fornecedor)
 - Contrato VENCIDO saiu do quadro "Contratos vigentes" da aba Contratos (segue na lista de baixo, marcado "vencido").
 - Nota que já entrou em OUTRO contrato da unidade (mesmo fornecedor, dentro do período dele) não aparece mais como sobra em contrato nenhum.
