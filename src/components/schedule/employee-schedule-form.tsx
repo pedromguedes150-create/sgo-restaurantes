@@ -79,7 +79,10 @@ export function EmployeeScheduleForm({
   pessoaFixa,
   atual = null,
   unidades = [],
+  rotuloSalvar,
 }: {
+  /** Texto do botão quando salvar NÃO aplica na hora (ex.: gera o termo para assinatura). */
+  rotuloSalvar?: string;
   unitId: string;
   pessoas: Pessoa[];
   tipos: TipoDeEscala[];
@@ -296,7 +299,7 @@ export function EmployeeScheduleForm({
           que a tela não gravava. Botão de salvar não pode depender de rolagem. */}
       <div className={pessoaFixa ? 'sticky bottom-0 -mx-4 mt-3 border-t border-line bg-surface px-4 py-3' : 'mt-3'}>
         {erro && <p className="mb-2 text-sm font-medium text-danger">{erro}</p>}
-        <Button size="sm" disabled={busy} onClick={salvar}><Save className="h-4 w-4" /> {busy ? 'Salvando…' : 'Salvar escala'}</Button>
+        <Button size="sm" disabled={busy} onClick={salvar}><Save className="h-4 w-4" /> {busy ? 'Salvando…' : rotuloSalvar ?? 'Salvar escala'}</Button>
       </div>
     </div>
   );

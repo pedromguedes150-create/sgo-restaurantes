@@ -1,3 +1,6 @@
+import { ZapsignConfigClient } from '@/components/admin/zapsign-config-client';
+import { zapsignToken, origemDoTokenZapsign, modeloDoTermo, mascarar as mascararZapsign } from '@/lib/zapsign/config';
+import { FileSignature } from 'lucide-react';
 import Link from 'next/link';
 import { ArrowLeft, Plug, CheckCircle2, XCircle, ArrowDownToLine, ArrowUpFromLine, Stethoscope, Globe } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth/session';
@@ -39,6 +42,7 @@ export default async function IntegracoesPage() {
   const baseUrl = 'https://sgorestaurantesgbf.com.br';
   const rhBase = process.env.RH_API_BASE_URL ?? 'https://gbf-rh.replit.app';
   const [origemEntrada, tokenEntrada] = await Promise.all([origemDoTokenDeEntrada(), tokenDeEntrada()]);
+  const [zapOrigem, zapToken, zapModelo] = await Promise.all([origemDoTokenZapsign(), zapsignToken(), modeloDoTermo()]);
   const tokenFerias = await tokenDoWebhookDeFerias(); // v1.183.1 — o mesmo token da fila
   const webhookUrl = process.env.RH_WEBHOOK_FERIAS_URL ?? `${rhBase}/api/integracoes/sgo/ferias`;
 
@@ -213,6 +217,15 @@ export default async function IntegracoesPage() {
             <TokenEntradaRhClient origem={origemEntrada} mascarado={mascararToken(tokenEntrada)} temNoServidor={haTokenDeEntradaNoServidor()} />
           </div>
           <p className="text-xs text-ink-500">Admissão cria/reativa o colaborador e vincula à unidade (razão social = Configurações → Unidades → nome no RH). Desligamento inativa por CPF. Períodos aquisitivos ficam registrados abaixo. O sync por pull continua funcionando normalmente.</p>
+        </CardContent>
+      </Card>
+
+      {/* v1.253.0 — ZapSign: termo de mudança de horário assinado pelo colaborador e pelo gestor. */}
+      <Card data-testid="cartao-zapsign">
+        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileSignature className="h-4 w-4 text-brand" /> ZapSign — termo de mudança de horário</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="text-xs text-ink-500">Com o token e o texto do termo salvos, mudar a escala de quem já tem escala gera um termo no ZapSign; o horário novo só vale depois das duas assinaturas. O SGO consulta o ZapSign a cada 3 minutos — os webhooks da conta (que apontam para o sistema do RH) não são alterados.</p>
+          <ZapsignConfigClient origem={zapOrigem} mascarado={mascararZapsign(zapToken)} modelo={zapModelo} pode={user.role === 'ADMIN' || user.role === 'CEO'} />
         </CardContent>
       </Card>
 

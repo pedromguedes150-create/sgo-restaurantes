@@ -1482,6 +1482,37 @@ export const GUIDE: GuideSection[] = [
     title: 'Pessoas e Escala',
     guides: [
       {
+        id: 'candidatos-do-rh',
+        title: 'Candidatos: acompanhar e fazer a sua parte na contratação',
+        roles: ['MANAGER', 'COORDINATOR', 'SUPERVISOR', 'ADMIN', 'CEO'],
+        summary: 'Os candidatos do RH da sua unidade, com a etapa de cada um. A ficha fica no RH; aqui você preenche, aprova, avança ou recusa.',
+        steps: [
+          'Em Pessoas → Candidatos aparecem as pessoas em contratação na sua unidade. Quem tem o selo "É com você" está esperando uma ação sua e vem primeiro. A aba "Encerrados" mostra contratados e recusados dos últimos 90 dias.',
+          'Toque no candidato para ver as etapas e a ficha. Na Entrevista Técnica você APROVA (assinando com o dedo na tela) ou RECUSA (com o motivo).',
+          'Na Documentação, preencha a ficha e toque em "Salvar ficha". Pode salvar pela metade. O dado entra direto no RH; se algum campo estiver errado, o aviso aparece embaixo dele e nada é gravado.',
+          'CPF, RG, nascimento, endereço, filiação e banco aparecem como "já preenchido" depois de salvos: o RH não devolve esses dados. Só digite de novo se for corrigir.',
+          'Quando não faltar nada, o botão "Avançar etapa" liga. Enquanto faltar, ele fica desligado e a lista do que falta aparece embaixo.',
+          'O exame, o ASO, a Aprovação Final e a contratação são só do RH. Se aparecer "a etapa mudou", é porque o RH mexeu no candidato enquanto você estava na tela — o SGO recarrega sozinho.',
+          'Na Solicitação de Vagas, a vaga aprovada mostra os candidatos que o RH ligou a ela, com atalho para cada um.',
+        ],
+      },
+      {
+        id: 'termo-mudanca-horario',
+        title: 'Mudar horário do colaborador (termo para assinatura)',
+        roles: ['MANAGER', 'COORDINATOR', 'SUPERVISOR', 'ADMIN', 'CEO'],
+        summary: 'Quem já tem escala só muda de horário depois que o colaborador e o gestor assinam o termo.',
+        steps: [
+          'Em Pessoas → Colaboradores, a lista mostra os números no topo (ativos, em férias, sem escala, termo aguardando), as abas Ativos e Inativos e a busca por nome, função ou CPF.',
+          'Toque no RELÓGIO da linha (ou no menu ⋯ → "Mudar horário / escala"). A janela mostra o horário atual; preencha o novo e a data a partir de quando vale.',
+          'Se a pessoa ainda NÃO tem escala, o cadastro entra direto. Se já tem, o botão vira "Gerar termo para assinatura": o horário atual CONTINUA valendo e o SGO abre a tela do termo.',
+          'Na tela do termo há um QR e um link para cada assinatura. O colaborador aponta a câmera do celular para o QR e assina; o gestor assina pelo link dele. Dá para copiar o link e mandar pelo WhatsApp.',
+          'Quando os DOIS assinam, o SGO aplica a escala nova sozinho (em poucos minutos, ou em "Atualizar situação"), guarda o PDF assinado e avisa quem pediu e os Administradores. Se a última assinatura vier depois da data pedida, vale a partir do dia da assinatura.',
+          'Recusou ou passou de 10 dias sem assinar: nada muda na escala e quem pediu é avisado. "Cancelar termo" (com motivo) libera um novo pedido.',
+          'O menu ⋯ → "Histórico de escala" mostra todas as vigências e os termos da pessoa. Pessoas → Termos (botão "Ver termos") lista todos os que aguardam assinatura.',
+          'Administrador: em Configurações → APIs & Integrações → ZapSign ficam o token e o TEXTO do termo. Sem os dois, o termo fica desligado e a escala muda na hora, como antes. O Administrador pode marcar "Aplicar sem termo" para corrigir um cadastro errado (fica na Auditoria).',
+        ],
+      },
+      {
         id: 'ferias-periodo',
         title: 'Férias: lançar o período (de… até…)',
         roles: ['MANAGER', 'COORDINATOR', 'SUPERVISOR', 'ADMIN', 'CEO'],

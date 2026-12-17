@@ -14,6 +14,10 @@ import { FamilyTabs } from '@/components/layout/family-tabs';
 import { listCollaborators, countCollaborators, listVacations, listSchedule, LIMITE_DA_LISTA } from '@/lib/people';
 import { Card, PanelHeader } from '@/components/sgo/panel';
 import { PeopleClient } from '@/components/people/people-client';
+import { cpfParaExibir } from '@/lib/people/perfil-360';
+import { termosPendentesPorColaborador } from '@/lib/termos-escala/termos';
+import { integracaoLigada } from '@/lib/zapsign/config';
+import { PODE_DISPENSAR_TERMO } from '@/lib/termos-escala/regras';
 import Link from 'next/link';
 import { Grid3x3, CalendarDays, CalendarRange, Stethoscope, UserMinus, UserCheck, Star, ArrowRightLeft, HandCoins, Clock, ChevronRight, LayoutGrid, Palmtree } from 'lucide-react';
 
@@ -70,6 +74,26 @@ export default async function PessoasModulePage({ searchParams }: { searchParams
       include: { template: { select: { name: true } } },
     }),
   ]);
+  /* v1.253.0 — a aba Colaboradores no formato dos postos: inativos do alcance,
+     quem está de férias HOJE (período lançado que cobre o dia) e quem tem termo
+     de horário esperando assinatura. */
+  const daTela = doFiltro && doFiltro.length > 0 ? { unitId: { in: doFiltro } } : {};
+  const hojeUTC = new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00.000Z');
+  const [inativos, termosPendentes, termoLigado] = await Promise.all([
+    prisma.collaborator.findMany({
+      where: { active: false, units: { some: { ...unitScopeWhere(user, 'unitId'), ...daTela } } },
+      orderBy: [{ inactiveSince: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
+      select: { id: true, name: true, jobTitle: true, inactiveSince: true, units: { select: { unit: { select: { name: true } } } } },
+      take: 300,
+    }),
+    termosPendentesPorColaborador(user, doFiltro),
+    integracaoLigada(),
+  ]);
+  const deFerias = new Set(
+    vacations
+      .filter((v) => ['CONFIRMED', 'APPROVED', 'CHANGE_REQUESTED'].includes(v.status) && new Date(v.startDate).getTime() <= hojeUTC.getTime() + 12 * 3600_000 && new Date(v.endDate).getTime() >= hojeUTC.getTime() - 12 * 3600_000)
+      .map((v) => v.collaboratorId),
+  );
   const nomesFiltrados = filtro.all ? [] : unidades.filter((u) => filtro.ids.includes(u.id)).map((u) => u.name);
   /* A vigente de cada pessoa: a lista vem da mais recente para a mais antiga,
      então a primeira que aparecer é a que vale. */
@@ -112,14 +136,21 @@ export default async function PessoasModulePage({ searchParams }: { searchParams
         )}
         abas={abasDePessoas}
         canRequestVacation={user.role !== 'FINANCE' && user.role !== 'CEO'}
-        collaborators={collaborators.map((c) => ({ id: c.id, name: c.name, jobTitle: c.jobTitle, units: c.units.map((u) => u.unit.name), unitIds: c.units.map((u) => u.unit.id) }))}
+        collaborators={collaborators.map((c) => ({
+          id: c.id, name: c.name, jobTitle: c.jobTitle, units: c.units.map((u) => u.unit.name), unitIds: c.units.map((u) => u.unit.id),
+          cpf: cpfParaExibir(c.cpf, user.role), emFerias: deFerias.has(c.id), termo: termosPendentes[c.id] ?? null,
+        }))}
+        inativos={inativos.map((c) => ({ id: c.id, name: c.name, jobTitle: c.jobTitle, units: c.units.map((u) => u.unit.name), desde: c.inactiveSince }))}
+        termoLigado={termoLigado}
+        podeDispensarTermo={PODE_DISPENSAR_TERMO.includes(user.role)}
         unidades={unidades}
         tipos={tipos.map((t) => ({ id: t.id, name: t.name, workDays: t.workDays, offDays: t.offDays, startTime: t.startTime, breakTime: t.breakTime, endTime: t.endTime }))}
         turnos={turnos}
         configs={Object.fromEntries([...configPorColab].map(([id, c]) => [id, {
               tipo: c.template?.name ?? null,
               folga: resumoDaFolga(c.offMode, c.weeklyOffDay, c.sundayOfMonth),
-              desde: d(c.startDate),
+              /* Pelo dia GRAVADO (meia-noite UTC), não pelo fuso do servidor: senão 01/11 aparecia como 31/10. */
+              desde: iso(c.startDate).split('-').reverse().join('/'),
               horario: c.startTime && c.endTime ? `${c.startTime}–${c.endTime}` : null,
               atual: {
                 templateId: c.templateId, offMode: c.offMode, weeklyOffDay: c.weeklyOffDay,

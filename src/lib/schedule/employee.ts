@@ -67,6 +67,8 @@ export async function salvarEscalaDoColaborador(
   user: SessionUser,
   input: EscalaInput,
   ctx: { ip?: string | null; userAgent?: string | null } = {},
+  /** `simular`: confere tudo e NÃO grava (o termo de horário valida o pedido antes de mandar assinar). */
+  opts: { simular?: boolean } = {},
 ): Promise<EscalaResult> {
   if (!canAccessUnit(user, input.unitId)) return { ok: false, reason: 'FORBIDDEN' };
   if (!input.collaboratorId) return { ok: false, reason: 'INVALID', message: 'Selecione o colaborador.' };
@@ -139,6 +141,8 @@ export async function salvarEscalaDoColaborador(
     endDate: null,
     active: true,
   };
+
+  if (opts.simular) return { ok: true, id: '', substituiu: false };
 
   const existentes = await prisma.employeeSchedule.findMany({
     where: { collaboratorId: input.collaboratorId, unitId: input.unitId },

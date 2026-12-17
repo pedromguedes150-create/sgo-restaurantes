@@ -103,3 +103,48 @@ describe('Editar unidades (30/09/2026) — corrigir vínculo do RH que ficou pre
     expect(html).toContain('Configurar escala');
   });
 });
+
+describe('Aba Colaboradores no formato dos postos (v1.253.0)', () => {
+  const cfg = {
+    tipo: '6x1 Tarde', folga: 'folga domingo', desde: '01/09/2026', horario: '14:00–22:00',
+    atual: { templateId: 't1', offMode: 'FIXED_WEEKLY' as const, weeklyOffDay: 0, sundayOfMonth: null, shiftId: null, startTime: '14:00', breakTime: null, endTime: '22:00', anchorDate: '2026-08-31', startDate: '2026-09-01' },
+  };
+
+  it('números no topo: total, ativos, em férias, sem escala e termo aguardando', () => {
+    const html = render({
+      collaborators: [{ ...pessoa('ADAIR', 'Moreira'), emFerias: true }, { ...pessoa('ADIL', 'Moreira'), termo: { id: 't-9', number: 9 } }],
+      inativos: [{ id: 'c-x', name: 'XAVIER', jobTitle: null, units: ['Moreira'], desde: '2026-10-02' }],
+      configs: { 'c-ADAIR': cfg },
+    });
+    expect(html).toMatch(/data-testid="kpi-total"[\s\S]*?>3</);
+    expect(html).toMatch(/data-testid="kpi-ativos"[\s\S]*?>2</);
+    expect(html).toMatch(/data-testid="kpi-ferias-hoje"[\s\S]*?>1</);
+    expect(html).toMatch(/data-testid="kpi-sem-escala"[\s\S]*?>1</);
+    expect(html).toMatch(/data-testid="kpi-termos"[\s\S]*?>1</);
+    expect(html).toContain('Ativos (2)');
+    expect(html).toContain('Inativos (1)');
+  });
+
+  it('quem tem termo pendente aparece no aviso do topo e com o selo na linha', () => {
+    const html = render({ collaborators: [{ ...pessoa('ADIL', 'Moreira'), termo: { id: 't-9', number: 9 } }] });
+    expect(html).toContain('data-testid="aviso-termos-pendentes"');
+    expect(html).toContain('href="/modulos/pessoas/termos/t-9"');
+    expect(html).toContain('Termo aguardando');
+  });
+
+  it('sem termo pendente, nada de aviso', () => {
+    expect(render()).not.toContain('aviso-termos-pendentes');
+  });
+
+  it('o CPF vem pronto do servidor (mascarado para quem não pode ver inteiro) e só é exibido', () => {
+    const html = render({ collaborators: [{ ...pessoa('ADAIR', 'Moreira'), cpf: '***.***.247-25' }] });
+    expect(html).toContain('***.***.247-25');
+  });
+
+  it('o relógio de mudar horário só existe para quem configura escala; com o termo ligado o título avisa', () => {
+    expect(render()).not.toContain('data-testid="mudar-horario"');
+    const html = render({ podeConfigurar: true, termoLigado: true, configs: { 'c-ADAIR': cfg } });
+    expect(html).toContain('data-testid="mudar-horario"');
+    expect(html).toContain('gera o termo para assinatura');
+  });
+});

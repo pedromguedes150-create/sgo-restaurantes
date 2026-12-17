@@ -39,14 +39,16 @@ describe('Pessoas no kit', () => {
     vacations: [], schedule: [], canRequestVacation: true, podeConfigurar: true, podeEditarUnidades: true,
     subtitulo: 'Fonte primária: API do RH', ferramentas: <div data-testid="ferramentas">ferramentas</div>,
   };
-  it('cabeçalho com as três abas (Colaboradores ativa), ferramentas abaixo da nota, lista em Group', () => {
+  it('cabeçalho com as três abas (Colaboradores ativa), ferramentas abaixo da nota, lista em tabela', () => {
     const h = semSeparadores(renderToString(<PeopleClient {...props} />));
     expect(h).toContain('<h1 class="sgo-phdr__title">Gestão de Pessoas</h1>');
     expect(h).toMatch(/class="sgo-phdr__tab on" aria-current="page"[^>]*data-testid="aba-col"/);
     expect(h).toContain('>Férias<');
     expect(h).toContain('>Escala<');
     expect(h).toContain('data-testid="ferramentas"');
-    expect(h).toContain('sgo-group sgo-panel sgo-panel--solid');
+    /* v1.253.0 — a lista virou TABELA em painel sólido (formato dos postos), com os números no topo. */
+    expect(h).toContain('data-testid="tabela-colaboradores"');
+    expect(h).toContain('data-testid="kpi-ativos"');
     expect(h).toContain('ADAIR');
     expect(h).toContain('Editar unidades de ADAIR');
     /* Modais nascem fechados (portal só no cliente). */

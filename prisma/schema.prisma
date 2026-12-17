@@ -5988,3 +5988,52 @@ model ServicoPedidoEvento {
   @@index([pedidoId, createdAt])
   @@map("servico_pedido_eventos")
 }
+
+// ===== Termo de mudança de horário/escala (v1.253.0) =========================
+// A mudança de escala de quem JÁ tem escala vira um TERMO assinado no ZapSign.
+// O pedido fica guardado em `input` e só é aplicado quando todos assinam.
+// Sem FK de propósito (padrão retrato): o termo sobrevive ao colaborador.
+enum ScheduleTermStatus {
+  AGUARDANDO
+  ASSINADO
+  RECUSADO
+  CANCELADO
+  EXPIRADO
+}
+
+model ScheduleTerm {
+  id                String             @id @default(cuid())
+  number            Int                @unique @default(autoincrement())
+  unitId            String
+  unitName          String
+  collaboratorId    String
+  collaboratorName  String
+  status            ScheduleTermStatus @default(AGUARDANDO)
+  /// O pedido de escala (EscalaInput), aplicado quando todos assinam.
+  input             Json
+  textoDe           String
+  textoPara         String
+  /// A partir de quando o pedido quer valer ('AAAA-MM-DD').
+  valeDe            String
+  /// Último dia para assinar ('AAAA-MM-DD').
+  limite            String
+  zapDocToken       String?            @unique
+  /// [{ papel, nome, token, signUrl, status, signedAt }]
+  signers           Json
+  signedFilePath    String?
+  appliedScheduleId String?
+  /// A partir de quando a escala FOI aplicada (pode ser depois de `valeDe`).
+  appliedFrom       String?
+  requestedById     String
+  requestedByName   String
+  /// Motivo da recusa, do cancelamento ou da expiração.
+  motivo            String?
+  signedAt          DateTime?
+  checkedAt         DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([unitId, status])
+  @@index([collaboratorId, createdAt])
+  @@map("schedule_terms")
+}
