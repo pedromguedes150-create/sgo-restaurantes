@@ -25,6 +25,12 @@ import type { ComponenteDaMeta } from './pontuacao';
  * gerente (caixa, supervisor) conta para o resultado do dia e fica FORA da
  * participação — não há parte de gerente a dividir ali.
  *
+ * v1.255.1 — a redução vale SÓ sobre a fatia que os gerentes fizeram. Onde o
+ * caixa confere as comandas quase todo dia e um gerente lança uma vez, a
+ * "parte dos gerentes" é essa única conferência: antes, quem não a fez caía a
+ * ZERO no componente inteiro (caso do Jardim Teresópolis, 13 de 14 dias feitos
+ * e 0%). Agora perde, no máximo, a proporção do que foi feito por gerente.
+ *
  * Gerente SEM horário cadastrado é tratado como de plantão todos os dias
  * (menos nas folgas/férias lançadas) — e a tela avisa.
  *
@@ -36,6 +42,17 @@ export const COMPONENTES_POR_PLANTAO = ['TASKS', 'WASTE', 'COMMANDS', 'CASH'] as
 /** Componentes que já são da pessoa (um registro por destinatário). */
 export const COMPONENTES_POR_PESSOA = ['COMMUNICATION', 'MANAGER_SCHEDULE'] as const;
 export const COMPONENTES_INDIVIDUAIS: readonly string[] = [...COMPONENTES_POR_PLANTAO, ...COMPONENTES_POR_PESSOA];
+
+/**
+ * v1.255.1 — componentes que seguem a NOTA DA UNIDADE também na nota do
+ * gerente. Decisão do Daniel (18/12/2026): a conferência de comandas é feita
+ * pelo login do CAIXA, e checklists, desperdício e cofre "cada vez vai ser uma
+ * pessoa e sempre vai contar para todos". Não há plantão nem "parte do
+ * gerente" a cobrar ali: o que a unidade fez vale igual para todos os gerentes
+ * dela. Individual fica só o que é da pessoa (`COMPONENTES_POR_PESSOA`).
+ * `componentePorPlantao` segue no arquivo, sem uso na nota, caso a regra volte.
+ */
+export const SEGUEM_A_UNIDADE: readonly string[] = ['TASKS', 'WASTE', 'COMMANDS', 'CASH'];
 
 /** Abaixo de 25% da parte que caberia a ele, o componente cai na proporção. */
 export const PARTICIPACAO_MINIMA = 0.25;
@@ -91,8 +108,10 @@ export interface ResultadoIndividual {
   pctNosDias: number;
   /** O que ele fez ÷ a parte que caberia a ele, em %. Nulo = nada de gerente a dividir. */
   participacaoPct: number | null;
-  /** 100 = sem redução. */
+  /** 100 = sem redução. Já pesado pela fatia do trabalho que foi de gerentes. */
   fatorPct: number;
+  /** Do que foi feito nos dias dele, quanto foi por gerentes (%). O resto é de caixa/supervisão e não reduz. */
+  fatiaDosGerentesPct: number;
 }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -102,7 +121,7 @@ export function componentePorPlantao(fatos: FatoDoDia[], userId: string, gerente
   const eu = gerentes.find((g) => g.userId === userId);
   if (!eu) return null;
   const ids = new Set(gerentes.map((g) => g.userId));
-  let done = 0; let devidos = 0; let dias = 0; let parte = 0;
+  let done = 0; let devidos = 0; let dias = 0; let parte = 0; let feitosNosDias = 0; let deGerentesNosDias = 0;
   for (const f of fatos) {
     if (f.devidos <= 0 || !estaDePlantao(eu, f.dia)) continue;
     dias++;
@@ -111,12 +130,17 @@ export function componentePorPlantao(fatos: FatoDoDia[], userId: string, gerente
     const deGerentes = Object.entries(f.porAutor).reduce((s, [id, n]) => s + (ids.has(id) ? n : 0), 0);
     const noDia = gerentes.filter((g) => estaDePlantao(g, f.dia)).length || 1;
     parte += deGerentes / noDia;
+    feitosNosDias += f.feitos;
+    deGerentesNosDias += Math.min(deGerentes, f.feitos);
   }
   if (devidos === 0) return null;
   /* O que ele fez conta em qualquer dia do mês: fazer na folga não pode jogar contra. */
   const meus = fatos.reduce((s, f) => s + (f.porAutor[userId] ?? 0), 0);
   const participacao = parte > 0 ? meus / parte : null;
-  const fator = participacao == null ? 1 : Math.min(1, participacao / PARTICIPACAO_MINIMA);
+  const fatorCheio = participacao == null ? 1 : Math.min(1, participacao / PARTICIPACAO_MINIMA);
+  /* Só a fatia feita por gerentes entra na divisão; o que o caixa fez não é "parte" de ninguém. */
+  const fatia = feitosNosDias > 0 ? Math.min(1, deGerentesNosDias / feitosNosDias) : 0;
+  const fator = 1 - fatia * (1 - fatorCheio);
   const base = done / devidos;
   return {
     done, missed: devidos - done,
@@ -125,6 +149,7 @@ export function componentePorPlantao(fatos: FatoDoDia[], userId: string, gerente
     pctNosDias: Math.round(base * 100),
     participacaoPct: participacao == null ? null : Math.round(participacao * 100),
     fatorPct: Math.round(fator * 100),
+    fatiaDosGerentesPct: Math.round(fatia * 100),
   };
 }
 
@@ -137,12 +162,15 @@ export function componentePorPlantao(fatos: FatoDoDia[], userId: string, gerente
 export function individuaisDoGerente(f: FatosDaUnidade, userId: string): Record<string, ResultadoIndividual | null> | null {
   if (!f.gerentes.some((g) => g.userId === userId)) return null;
   const out: Record<string, ResultadoIndividual | null> = {};
-  for (const [key, fatos] of Object.entries(f.porDia)) out[key] = componentePorPlantao(fatos, userId, f.gerentes);
+  for (const [key, fatos] of Object.entries(f.porDia)) {
+    if (SEGUEM_A_UNIDADE.includes(key)) continue; // chave ausente = o componente segue o da unidade
+    out[key] = componentePorPlantao(fatos, userId, f.gerentes);
+  }
   for (const [key, pessoas] of Object.entries(f.porPessoa)) {
     const p = pessoas[userId];
     const total = p ? p.done + p.missed : 0;
     out[key] = p && total > 0
-      ? { done: p.done, missed: p.missed, scorePct: pct(p.done, total), diasDePlantao: null, pctNosDias: pct(p.done, total), participacaoPct: null, fatorPct: 100 }
+      ? { done: p.done, missed: p.missed, scorePct: pct(p.done, total), diasDePlantao: null, pctNosDias: pct(p.done, total), participacaoPct: null, fatorPct: 100, fatiaDosGerentesPct: 0 }
       : null;
   }
   return out;

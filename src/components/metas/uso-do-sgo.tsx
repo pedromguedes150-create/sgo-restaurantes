@@ -86,8 +86,7 @@ export function UsoDoSgoView({ dados, mesLabel }: { dados: UsoDoSgo; mesLabel: s
           {dados.modoIndividual !== 'DESLIGADA' && (
             <span data-testid="regra-individual">
               {' '}<b>{dados.modoIndividual === 'OFICIAL' ? 'A nota é INDIVIDUAL.' : 'Neste mês a nota oficial ainda é a da unidade; a coluna “Individual (simulação)” mostra como fica a partir de dezembro.'}</b>{' '}
-              Na nota individual, checklists, desperdício, comandas e cofre contam só nos dias de plantão de cada gerente (Escala de gerentes: horário semanal, folgas e férias), e comunicados contam as confirmações da própria pessoa; os demais componentes seguem os da unidade.
-              O que os gerentes fizeram em cada dia é dividido entre quem estava de plantão: quem fez menos de 25% da sua parte tem o componente reduzido na proporção. Gerente sem horário cadastrado é tratado como de plantão todos os dias. Quem cuida de mais de uma unidade recebe a média.
+              Checklists, desperdício, comandas e cofre são os da unidade para todos os gerentes dela, seja quem for que tenha feito. São individuais só os comunicados (as confirmações da própria pessoa) e a folga própria na Escala de gerentes. Quem cuida de mais de uma unidade recebe a média.
             </span>
           )}
           {' '}O supervisor não entra nesta conferência.

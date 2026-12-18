@@ -84,5 +84,5 @@ export function textoDoPlantao(r: ResultadoIndividual): string {
   if (r.participacaoPct == null) return base;
   return r.fatorPct >= 100
     ? `${base} · você fez ${r.participacaoPct}% da sua parte`
-    : `${base} · você fez só ${r.participacaoPct}% da sua parte (mínimo 25%): o item foi reduzido`;
+    : `${base} · você fez só ${r.participacaoPct}% da sua parte entre os gerentes (mínimo 25%): o item foi reduzido para ${r.scorePct}%${r.fatiaDosGerentesPct < 100 ? ` — a redução vale só sobre os ${r.fatiaDosGerentesPct}% feitos por gerentes; o que o caixa fez não reduz` : ''}`;
 }

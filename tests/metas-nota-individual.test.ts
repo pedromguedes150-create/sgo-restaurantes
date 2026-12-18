@@ -76,6 +76,29 @@ describe('nota individual — participação', () => {
     expect(a.scorePct).toBe(100);
   });
 
+  it('v1.255.1 — o caixa confere quase tudo e UM gerente lança uma vez: o outro não cai a zero', () => {
+    /* O caso do Jardim Teresópolis: 14 dias de plantão, 13 conferidos — 12 pelo caixa, 1 pela Ana. */
+    const dias = [1, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21];
+    const fatos = dias.map((d, i) => (i === 13 ? fato(d, 0, 1) : fato(d, 1, 1, i === 0 ? { ana: 1 } : { caixa: 1 })));
+    const b = componentePorPlantao(fatos, 'bia', [ana, bia])!;
+    expect(b).toMatchObject({ diasDePlantao: 14, done: 13, pctNosDias: 93, participacaoPct: 0, fatiaDosGerentesPct: 8 });
+    /* Perde só a fatia que era de gerente (1 de 13): 93% × (12 ÷ 13) = 86%. */
+    expect(b.scorePct).toBe(86);
+    expect(textoDoPlantao(b)).toContain('o que o caixa fez não reduz');
+    /* Quem fez a parte dele segue inteiro. */
+    expect(componentePorPlantao(fatos, 'ana', [ana, bia])!.scorePct).toBe(93);
+  });
+
+  it('v1.255.1 — checklists, desperdício, comandas e cofre seguem a nota da UNIDADE', () => {
+    const dias = [1, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21];
+    const fatos = dias.map((d, i) => (i === 13 ? fato(d, 0, 1) : fato(d, 1, 1, i === 0 ? { ana: 1 } : { caixa: 1 })));
+    const ind = individuaisDoGerente({ gerentes: [ana, bia], porDia: { TASKS: fatos, WASTE: fatos, COMMANDS: fatos, CASH: fatos }, porPessoa: {} }, 'bia')!;
+    /* Chave ausente = o componente segue o da unidade, igual para todos os gerentes dela. */
+    expect(Object.keys(ind)).toEqual([]);
+    const comps: ComponenteDaMeta[] = [{ key: 'COMMANDS', name: 'Comandas', weight: 10, done: 17, missed: 0 }];
+    expect(aplicarIndividuais(comps, ind)).toEqual(comps);
+  });
+
   it('o que o gerente fez na folga também conta a favor dele', () => {
     /* Bia folga no dia 2 e mesmo assim lançou; no dia 1 a Ana lançou. Parte da Bia (dia 1) = 0,5; ela fez 1. */
     const fatos = [fato(1, 1, 1, { ana: 1 }), fato(2, 1, 1, { bia: 1 })];
@@ -110,21 +133,20 @@ describe('nota individual — a nota com os mesmos pesos', () => {
     expect(unidade.scorePct).toBe(58);
   });
 
-  it('cada gerente recebe os próprios dias; treinamentos seguem os da unidade', () => {
+  it('v1.255.1 — checklists e desperdício são os da unidade para os dois; individual é só o desconto da folga', () => {
     const a = metaIndividualDaUnidade(unidade, 'ana', fatos);
-    /* Ana: checklists 50/50 = 100; desperdício dias 1 e 2 = 100; treinamentos 50 → 95 → −2 = 93 (sem o −5: tem folga). */
-    expect(a.componentes.find((c) => c.key === 'TASKS')!.scorePct).toBe(100);
-    expect(a.componentes.find((c) => c.key === 'WASTE')!.scorePct).toBe(100);
+    /* Ana: checklists 80, desperdício 50, treinamentos 50 = 65 → −2 = 63 (sem o −5: tem folga). */
+    expect(a.componentes.find((c) => c.key === 'TASKS')!.scorePct).toBe(80);
+    expect(a.componentes.find((c) => c.key === 'WASTE')!.scorePct).toBe(50);
     expect(a.componentes.find((c) => c.key === 'TRAINING')!.scorePct).toBe(50);
-    expect(a.scorePct).toBe(93);
+    expect(a.scorePct).toBe(63);
     expect(a.descontos.map((d) => d.name)).toEqual(['Fora do prazo']);
 
     const b = metaIndividualDaUnidade(unidade, 'bia', fatos);
-    /* Bia: checklists dias 1 e 5 = 80/100; desperdício dias 1, 5 e 6 = 1/3, sem nada lançado por ela → 0. */
+    /* Bia não lançou nada e recebe os mesmos 80 e 50 da unidade; só o −5 da folga é dela → 58. */
     expect(b.componentes.find((c) => c.key === 'TASKS')!.scorePct).toBe(80);
-    expect(b.componentes.find((c) => c.key === 'WASTE')!.scorePct).toBe(0);
-    /* (50×0,8 + 40×0 + 10×0,5) ÷ 100 = 45 → −2 → −5 = 38 */
-    expect(b.scorePct).toBe(38);
+    expect(b.componentes.find((c) => c.key === 'WASTE')!.scorePct).toBe(50);
+    expect(b.scorePct).toBe(58);
     expect(b.semHorario).toBe(true);
     expect(a.semHorario).toBe(false);
   });
@@ -142,18 +164,17 @@ describe('nota individual — a nota com os mesmos pesos', () => {
     expect(trocados.find((c) => c.key === 'TRAINING')).toEqual(comps[2]);
   });
 
-  it('a explicação e o cartão do gerente dizem o plantão e a participação', () => {
+  it('a explicação não fala mais em plantão para o que segue a unidade; a frase do plantão segue disponível', () => {
     const pesos = comps.filter((c) => c.weight > 0).map((c) => ({ key: c.key, name: c.name, weight: c.weight }));
     const m = metaDoUsuario([metaIndividualDaUnidade(unidade, 'bia', fatos)], pesos)!;
     const frases = explicarIndividual(m);
-    expect(frases.some((f) => f.startsWith('Checklists: 80% nos seus 2 dia(s) de plantão'))).toBe(true);
-    expect(frases.some((f) => f.includes('Desperdício') && f.includes('mínimo 25%'))).toBe(true);
+    expect(frases.some((f) => f.includes('plantão'))).toBe(false);
     expect(m.semHorario).toBe(true);
 
     const inicio = metaNoInicio([metaIndividualDaUnidade(unidade, 'bia', fatos)]);
-    expect(inicio.scorePct).toBe(38);
-    const item = inicio.unidades[0].itens.find((i) => i.key === 'WASTE')!;
-    expect(textoDoPlantao(item.individual!)).toContain('o item foi reduzido');
+    expect(inicio.scorePct).toBe(58);
+    expect(inicio.unidades[0].itens.find((i) => i.key === 'WASTE')!.individual).toBeUndefined();
+    expect(textoDoPlantao(componentePorPlantao(fatos.porDia.WASTE, 'bia', fatos.gerentes)!)).toContain('o item foi reduzido');
     expect(inicio.unidades[0].semHorario).toBe(true);
   });
 });
