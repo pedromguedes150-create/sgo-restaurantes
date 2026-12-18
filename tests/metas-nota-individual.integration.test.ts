@@ -70,9 +70,9 @@ describe('fatosDaUnidade', () => {
     const dias = f.porDia.TASKS.sort((a, b) => a.dia.localeCompare(b.dia));
     expect(dias.map((d) => [d.dia.slice(8), d.feitos, d.devidos])).toEqual([['01', 1, 1], ['05', 0, 1], ['07', 1, 1]]);
     expect(dias[0].porAutor).toEqual({ [ana]: 1 });
-    /* Ana: dias 1 e 7 (o sábado 5 não é dela) → 100%. Bia: dias 1, 5 e 7 → 67%, sem nada feito por ela → reduzido a 0. */
+    /* Ana: dias 1 e 7 (o sábado 5 não é dela) → 100%. Bia: dias 1, 5 e 7 → 67%, sem nada feito por ela. Metade do que foi feito era de gerente (dia 1, Ana) e metade do caixa (dia 7): perde só a metade → 33 (v1.255.1; antes caía a 0). */
     expect(componentePorPlantao(dias, ana, f.gerentes)).toMatchObject({ diasDePlantao: 2, pctNosDias: 100, scorePct: 100 });
-    expect(componentePorPlantao(dias, bia, f.gerentes)).toMatchObject({ diasDePlantao: 3, pctNosDias: 67, participacaoPct: 0, scorePct: 0 });
+    expect(componentePorPlantao(dias, bia, f.gerentes)).toMatchObject({ diasDePlantao: 3, pctNosDias: 67, participacaoPct: 0, fatiaDosGerentesPct: 50, scorePct: 33 });
   });
 
   it('desperdício, comandas e cofre: um dia devido por dia do mês, com o autor do lançamento', async () => {

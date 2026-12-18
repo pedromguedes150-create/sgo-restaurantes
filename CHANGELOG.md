@@ -9,6 +9,13 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.255.1 — 2026-12-18 (Minha Meta: checklists, desperdício, comandas e cofre seguem a nota da unidade)
+- Na nota individual do gerente, **Checklists, Desperdício, Comandas e Cofre voltam a ser os da unidade**, iguais para todos os gerentes dela. Saem a conta "só nos seus dias de plantão" e a redução por "fez menos de 25% da sua parte".
+- Motivo: a conferência de comandas é feita pelo login do caixa e, nos outros três, cada dia é uma pessoa que faz — o que a unidade fez conta para todos.
+- Caso do Jardim Teresópolis: Comandas aparecia com 0% e tirava 10 pontos de um gerente, com a unidade conferindo todos os dias pelo caixa.
+- Continuam individuais: os Comunicados (o que a própria pessoa confirmou) e a folga própria na Escala de gerentes.
+- A nota da unidade (Metas, ranking, painel) não mudou.
+
 ## v1.255.0 — 2026-12-18 (Quadro Ideal: alocar pela função real, liderança à parte e visual novo)
 - **Alocar à mão**: no detalhe da unidade, cada pessoa tem o botão "Alocar". Quem na carteira é encarregado mas trabalha em outra função passa a contar na função escolhida (ou sai da conta, ou volta a seguir o cargo do RH). Vale por unidade, não muda o cargo no RH e fica na Auditoria. Alocam: Supervisão, Coordenação e administração.
 - **Gerentes e encarregados** ganharam um bloco próprio ("Liderança"), separado de "Fora do quadro". Só entram no total quando o quadro da unidade prevê Liderança ou quando são alocados em uma função.

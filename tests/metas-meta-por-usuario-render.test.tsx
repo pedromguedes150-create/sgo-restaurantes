@@ -59,7 +59,7 @@ describe('TabelaMetaPorUsuario', () => {
 });
 
 describe('TabelaMetaPorUsuario — nota individual (v1.215.0)', () => {
-  const r = { done: 8, missed: 2, scorePct: 80, diasDePlantao: 10, pctNosDias: 80, participacaoPct: 60, fatorPct: 100 };
+  const r = { done: 8, missed: 2, scorePct: 80, diasDePlantao: 10, pctNosDias: 80, participacaoPct: 60, fatorPct: 100, fatiaDosGerentesPct: 100 };
   const individual = { ...usuarios[0].meta!, scorePct: 62, individuais: [{ unitName: 'Jardim Teresópolis', key: 'TASKS', name: 'Checklists do dia', r }], semHorario: true };
   const comSimulacao = [{ ...usuarios[0], metaComparada: individual }];
   const comOficial = [{ ...usuarios[0], meta: individual, metaComparada: usuarios[0].meta }];

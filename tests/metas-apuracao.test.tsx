@@ -19,7 +19,7 @@ const orla = metaDaUnidade('u2', 'Orla', comps(100, 30), []);                   
 /* Ana cuida de Centro e fez a parte dela (individual 90); Bia, da mesma unidade, não (individual 40). Caio cuida das duas. */
 const individual = (unitId: string, nome: string, tasks: number, waste: number) => {
   const m = metaDaUnidade(unitId, nome, comps(tasks, waste), []);
-  return { ...m, componentes: m.componentes.map((c) => ({ ...c, individual: { done: c.done, missed: c.resolved - c.done, scorePct: c.scorePct, diasDePlantao: 20, pctNosDias: c.scorePct, participacaoPct: 100, fatorPct: 100 } })) };
+  return { ...m, componentes: m.componentes.map((c) => ({ ...c, individual: { done: c.done, missed: c.resolved - c.done, scorePct: c.scorePct, diasDePlantao: 20, pctNosDias: c.scorePct, participacaoPct: 100, fatorPct: 100, fatiaDosGerentesPct: 100 } })) };
 };
 const brutos: GerenteBruto[] = [
   { userId: 'ana', name: 'Ana', roleLabel: 'Gerente', unitId: 'u1', herdada: metaDaUnidadeDoUsuario(centro, 'ana'), individual: individual('u1', 'Centro', 100, 25) },

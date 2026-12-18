@@ -229,6 +229,6 @@ export function explicarIndividual(m: MetaDoUsuario): string[] {
     const base = `${rotulo}${onde}: ${r.pctNosDias}% nos seus ${r.diasDePlantao} dia(s) de plantão`;
     if (r.participacaoPct == null) return `${base} · nada feito por gerente para dividir`;
     if (r.fatorPct >= 100) return `${base} · você fez ${r.participacaoPct}% da sua parte`;
-    return `${base} · você fez ${r.participacaoPct}% da sua parte (mínimo 25%) → fica ${r.scorePct}%`;
+    return `${base} · você fez ${r.participacaoPct}% da sua parte (mínimo 25%)${r.fatiaDosGerentesPct < 100 ? `, sobre os ${r.fatiaDosGerentesPct}% feitos por gerentes` : ''} → fica ${r.scorePct}%`;
   });
 }
