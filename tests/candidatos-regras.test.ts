@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   agruparCampos, assinaturaValida, campoVisivel, candidatosDaVaga, lerAcao, lerCampo, lerDetalhe, lerErroDoRh, lerListas, lerOpcao, lerResumo,
-  limparValores, ordenarCandidatos, validarAcao, valorInicial, valoresAlterados, cnpjValido, type Campo,
+  limparValores, ordenarCandidatos, progressoDasEtapas, iniciaisDoNome, filtrarCandidatos, contagemPorEtapa, validarAcao, valorInicial, valoresAlterados, cnpjValido, type Campo,
 } from '@/lib/candidatos/regras';
 
 /**
@@ -137,6 +137,32 @@ describe('erros do RH', () => {
   it('404 = não é desta unidade; 5xx = tentar de novo', () => {
     expect(lerErroDoRh(404, {}).status).toBe(404);
     expect(lerErroDoRh(503, 'html').error).toMatch(/fora do ar/);
+  });
+});
+
+describe('apresentação da lista (v1.254.1)', () => {
+  const c = (id: string, over: Record<string, unknown> = {}) => ({ ...lerResumo({ candidatoId: id, nome: `Pessoa ${id}`, etapas: [{ nome: 'Triagem', situacao: 'concluida' }, { nome: 'Documentação', situacao: 'atual' }, { nome: 'Exames', situacao: 'pendente' }], ...over })!, unitName: 'Moreira' });
+  it('progresso = concluídas ÷ total; a atual é a primeira em andamento', () => {
+    expect(progressoDasEtapas(c('1').etapas)).toEqual({ feitas: 1, total: 3, pct: 33, atual: 'Documentação' });
+    expect(progressoDasEtapas([])).toEqual({ feitas: 0, total: 0, pct: 0, atual: '' });
+  });
+  it('iniciais: primeiro e último nome', () => {
+    expect(iniciaisDoNome('maria exemplo da silva')).toBe('MS');
+    expect(iniciaisDoNome('Júlia')).toBe('J');
+    expect(iniciaisDoNome('  ')).toBe('?');
+  });
+  it('busca sem acento por nome, cargo ou unidade; etapa e "é com você" se somam', () => {
+    const xs = [c('1', { nome: 'Ângela Maria', cargo: 'Faxineira', etapa: 'Exames' }), c('2', { nome: 'Daniel', cargo: 'Atendente', etapa: 'Documentação', precisaDoGerente: true })];
+    const f = { busca: '', etapa: '', soComVoce: false };
+    expect(filtrarCandidatos(xs, { ...f, busca: 'angela faxin' }).map((x) => x.candidatoId)).toEqual(['1']);
+    expect(filtrarCandidatos(xs, { ...f, busca: 'moreira' })).toHaveLength(2);
+    expect(filtrarCandidatos(xs, { ...f, etapa: 'Exames' }).map((x) => x.candidatoId)).toEqual(['1']);
+    expect(filtrarCandidatos(xs, { ...f, soComVoce: true }).map((x) => x.candidatoId)).toEqual(['2']);
+    expect(filtrarCandidatos(xs, { busca: 'daniel', etapa: 'Exames', soComVoce: false })).toEqual([]);
+  });
+  it('contagem por etapa sai na ordem do processo, não na alfabética', () => {
+    const xs = [c('1', { etapa: 'Exames' }), c('2', { etapa: 'Documentação' }), c('3', { etapa: 'Exames' })];
+    expect(contagemPorEtapa(xs)).toEqual([{ etapa: 'Documentação', qtd: 1 }, { etapa: 'Exames', qtd: 2 }]);
   });
 });
 

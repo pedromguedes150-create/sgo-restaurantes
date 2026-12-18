@@ -10,6 +10,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { CandidatoClient } from '@/components/candidatos/candidato-client';
 import { LinhaDeEtapas } from '@/components/candidatos/linha-de-etapas';
+import { ListaDeCandidatos } from '@/components/candidatos/lista-candidatos';
 import { lerDetalhe } from '@/lib/candidatos/regras';
 import { readFileSync } from 'node:fs';
 
@@ -74,6 +75,38 @@ describe('Candidato — ações', () => {
   it('etapa que é só do RH (podePreencher falso): ficha em leitura', () => {
     expect(html({ podePreencher: false, acoes: [] })).not.toContain('data-testid="salvar-ficha"');
   });
+});
+
+describe('lista de candidatos (v1.254.1)', () => {
+  const item = (id: string, nome: string, over: Record<string, unknown> = {}) => ({ ...lerDetalhe({ candidatoId: id, nome, cargo: 'Atendente', etapa: 'Documentação', etapas: [{ nome: 'Triagem', situacao: 'concluida' }, { nome: 'Documentação', situacao: 'atual' }], ...over })!, unitId: 'u1', unitName: 'Moreira' });
+  const lista = (encerrados = false) => renderToString(<ListaDeCandidatos candidatos={[item('1', 'Ana Luisa', { precisaDoGerente: true }), item('2', 'Bruno Dias', { etapa: 'Exames', vaga: { codigoSgo: 'VAGR-0007' } })]} encerrados={encerrados} variasUnidades />);
+  it('os que dependem do gerente ficam num bloco próprio, acima dos que estão com o RH', () => {
+    const h = lista();
+    expect(h.indexOf('data-testid="bloco-com-voce"')).toBeGreaterThan(-1);
+    expect(h.indexOf('data-testid="bloco-com-voce"')).toBeLessThan(h.indexOf('data-testid="bloco-acompanhando"'));
+    expect(h).toContain('Com o RH — só acompanhar');
+  });
+  it('cartão: iniciais, cargo · unidade, vaga, progresso e o link com a unidade', () => {
+    const h = lista();
+    expect(h).toContain('>AL<');
+    expect(h).toContain('Atendente · Moreira');
+    expect(h).toMatch(/Vaga <!-- -->VAGR-0007|Vaga VAGR-0007/);
+    expect(h).toMatch(/1<!-- --> de <!-- -->2<!-- --> etapas concluídas|1 de 2 etapas concluídas/);
+    expect(h).toContain('href="/modulos/candidatos/1?unidade=u1"');
+  });
+  it('busca e filtros por etapa com contagem; em Encerrados não há bloco "é com você"', () => {
+    const h = lista();
+    expect(h).toContain('data-testid="busca-de-candidato"');
+    expect(h).toContain('data-testid="filtros-de-etapa"');
+    expect(h).toContain('data-testid="filtro-com-voce"');
+    expect(lista(true)).not.toContain('data-testid="bloco-com-voce"');
+  });
+});
+
+it('ficha: cada grupo diz quantos campos faltam', () => {
+  const h = html();
+  expect(h).toContain('data-testid="grupo-faltando"');
+  expect(h).toContain('completo');
 });
 
 it('linha de etapas: compacta no cartão, com nome e data no detalhe', () => {

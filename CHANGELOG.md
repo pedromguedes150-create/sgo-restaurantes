@@ -9,6 +9,12 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.254.1 — 2026-12-17 (Candidatos: visual novo, no computador e no celular)
+- **Lista**: indicadores no topo (em andamento, é com você, com o RH, perto de contratar), busca por nome/cargo/unidade e filtros por etapa que rolam de lado no celular.
+- **Cartões** com iniciais, faixa lateral, etapa, vaga e barra de progresso ("4 de 8 etapas concluídas"). Os que dependem do gerente ficam num bloco próprio, "É com você", acima dos que estão com o RH.
+- **Detalhe**: cabeçalho com a etapa atual e o percentual do caminho; passo a passo em linha no computador e em coluna no celular; as ações sobem para logo abaixo do cabeçalho; cada grupo da ficha diz quantos campos faltam.
+- Só apresentação: nenhuma regra, rota ou chamada ao RH mudou.
+
 ## v1.254.0 — 2026-12-17 (Candidatos do RH dentro do SGO)
 - **Tela Candidatos** (Pessoas → Candidatos), na mesma proposta do SGO dos postos: o gerente vê os candidatos da unidade dele com a etapa de cada um; os que dependem dele vêm primeiro, com o selo "É com você". Abas Em andamento e Encerrados.
 - **Detalhe do candidato**: linha do tempo das etapas e a ficha desenhada a partir dos campos que o RH manda — campo novo no RH aparece sozinho, sem programar. Salvar manda só o que mudou; erro aparece embaixo do campo.
