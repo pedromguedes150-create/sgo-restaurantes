@@ -31,7 +31,7 @@ describe('quadro ideal — configuração', () => {
     expect(lerConfig(null).unidades).toEqual({});
     expect(normalizarQuadro({ CAIXA: 3, COZINHA: 0, XPTO: 9, LIMPEZA: -1, ATENDIMENTO: '4', CURINGA: 1.5 })).toEqual({ CAIXA: 3, ATENDIMENTO: 4 });
     const cfg = lerConfig(JSON.stringify({ unidades: { a: { CAIXA: 2 }, b: { XPTO: 1 } }, limite: 30, cicloInicio: '2026-12-01' }));
-    expect(cfg).toEqual({ unidades: { a: { CAIXA: 2 } }, limite: 30, cicloInicio: '2026-12-01' });
+    expect(cfg).toEqual({ unidades: { a: { CAIXA: 2 } }, alocacoes: {}, limite: 30, cicloInicio: '2026-12-01' });
   });
 
   it('o limite recusa número quebrado, negativo e ciclo no futuro', () => {
@@ -88,8 +88,45 @@ describe('quadro ideal — a conta', () => {
   });
 
   it('vigia e liderança não parametrizada ficam fora da conta, mas aparecem', () => {
-    expect(de('a').foraDoQuadro).toHaveLength(3);
+    expect(de('a').foraDoQuadro).toHaveLength(2); // os dois vigias
+    expect(de('a').lideranca.map((p) => p.cargo)).toEqual(['ENCARREGADO DE RESTAURANTE']); // bloco próprio, fora do total
     expect(de('a').funcoes.map((l) => l.funcao)).toEqual(['ATENDIMENTO', 'CAIXA']);
+  });
+
+  describe('alocação à mão (v1.255.0)', () => {
+    const enc = colaboradores.find((c) => c.cargo === 'ENCARREGADO DE RESTAURANTE')!;
+    const vigia = colaboradores.find((c) => c.cargo === 'VIGIA')!;
+    const balc = colaboradores.find((c) => c.unitIds[0] === 'a' && c.cargo === 'BALCONISTA')!;
+    const com = (alocacoes: Record<string, Record<string, 'ATENDIMENTO' | 'CAIXA' | 'LIDERANCA' | 'FORA'>>) =>
+      montarQuadro({ unidades, colaboradores, posicoes, config: { ...config, alocacoes }, saldoDaRede: 1 }).cartoes.find((c) => c.unitId === 'a')!;
+
+    it('encarregado na carteira que faz atendimento conta em Atendimento e sai do bloco de liderança', () => {
+      const c = com({ a: { [enc.id]: 'ATENDIMENTO' } });
+      expect(c.lideranca).toHaveLength(0);
+      expect(c.funcoes.find((l) => l.funcao === 'ATENDIMENTO')).toMatchObject({ atual: 8 });
+      expect(c).toMatchObject({ atual: 12, diferenca: -2, alocadasAMao: 1 });
+      const p = c.funcoes.find((l) => l.funcao === 'ATENDIMENTO')!.pessoas.find((x) => x.id === enc.id)!;
+      expect(p).toMatchObject({ alocadaEm: 'ATENDIMENTO', peloCargo: 'LIDERANCA', cargo: 'ENCARREGADO DE RESTAURANTE' });
+    });
+    it('cargo sem função (vigia) pode ser alocado; e qualquer um pode ser tirado da conta', () => {
+      expect(com({ a: { [vigia.id]: 'CAIXA' } }).funcoes.find((l) => l.funcao === 'CAIXA')!.atual).toBe(5);
+      const fora = com({ a: { [balc.id]: 'FORA' } });
+      expect(fora.funcoes.find((l) => l.funcao === 'ATENDIMENTO')!.atual).toBe(6);
+      expect(fora.foraDoQuadro.some((p) => p.id === balc.id && p.alocadaEm === 'FORA')).toBe(true);
+    });
+    it('alocar em Liderança conta mesmo sem a unidade ter parametrizado Liderança — foi uma decisão', () => {
+      const c = com({ a: { [balc.id]: 'LIDERANCA' } });
+      expect(c.funcoes.find((l) => l.funcao === 'LIDERANCA')).toMatchObject({ ideal: 0, atual: 1 });
+      expect(c.lideranca).toHaveLength(1); // o encarregado, que ninguém alocou, segue no bloco à parte
+    });
+    it('a alocação é POR UNIDADE: a de outra unidade não vale aqui', () => {
+      expect(com({ b: { [enc.id]: 'ATENDIMENTO' } }).lideranca).toHaveLength(1);
+    });
+    it('lixo gravado some; alocação válida sobrevive à leitura', () => {
+      const cfg = lerConfig(JSON.stringify({ unidades: {}, alocacoes: { a: { p1: 'COZINHA', p2: 'INVENTADA', p3: 'FORA' }, b: 'x', c: {} } }));
+      expect(cfg.alocacoes).toEqual({ a: { p1: 'COZINHA', p3: 'FORA' } });
+      expect(lerConfig('{"unidades":{}}').alocacoes).toEqual({});
+    });
   });
 
   it('contratada não conta como em andamento; o disponível respeita o saldo da rede', () => {
