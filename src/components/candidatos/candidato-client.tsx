@@ -125,14 +125,9 @@ export function CandidatoClient({ inicial, listas, unidadeId, podeEditar }: Cand
       )}
       {cand.motivo && <p className="rounded-card border border-line bg-sunken p-3 text-sm text-ink-900" data-testid="motivo-do-candidato"><b>Motivo:</b> {cand.motivo}</p>}
 
-      <section className="sgo-panel sgo-panel--solid p-4">
-        <h2 className="mb-3 text-sm font-bold text-ink-900">Etapas</h2>
-        <LinhaDeEtapas etapas={cand.etapas} />
-      </section>
-
       {/* ── Ações ── */}
       {podeEditar && cand.acoes.length > 0 && (
-        <section className="sgo-panel sgo-panel--solid p-4" data-testid="acoes-do-candidato">
+        <section className="sgo-panel sgo-panel--solid border-brand p-4" data-testid="acoes-do-candidato">
           <h2 className="mb-1 text-sm font-bold text-ink-900">O que você pode fazer agora</h2>
           {nAlterados > 0 && <p className="mb-2 text-xs text-ink-500">Você tem alterações não salvas na ficha — salve antes de avançar.</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -141,7 +136,7 @@ export function CandidatoClient({ inicial, listas, unidadeId, podeEditar }: Cand
               return (
                 <div key={a.acao} className="min-w-[12rem] flex-1 sm:max-w-sm">
                   <button type="button" data-testid={`acao-${a.acao}`} disabled={travada || busy} onClick={() => abrirAcao(a)}
-                    className={`sgo-btn w-full ${a.acao === 'recusar' ? '' : 'sgo-btn--primary'}`}>
+                    className={`sgo-btn w-full justify-center ${a.acao === 'recusar' ? '' : 'sgo-btn--primary'}`}>
                     {a.rotulo}
                   </button>
                   {travada && (
@@ -156,13 +151,23 @@ export function CandidatoClient({ inicial, listas, unidadeId, podeEditar }: Cand
         </section>
       )}
 
+      <section className="sgo-panel sgo-panel--solid p-4">
+        <h2 className="mb-4 text-sm font-bold text-ink-900">Etapas do processo</h2>
+        <LinhaDeEtapas etapas={cand.etapas} />
+      </section>
+
       {/* ── Ficha ── */}
       {grupos.length > 0 && (
         <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="space-y-4" data-testid="ficha-do-candidato">
           {grupos.map((g) => (
             <fieldset key={g.nome} className="sgo-panel sgo-panel--solid p-4" data-testid="grupo-da-ficha">
               <legend className="sr-only">{g.nome}</legend>
-              <h2 className="mb-3 text-sm font-bold text-ink-900">{g.nome}</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+                <h2 className="text-sm font-bold text-ink-900">{g.nome}</h2>
+                {g.campos.some((c) => c.faltando)
+                  ? <span className="sgo-tag sgo-tag--red" data-testid="grupo-faltando">{g.campos.filter((c) => c.faltando).length} faltando</span>
+                  : <span className="sgo-tag sgo-tag--green">completo</span>}
+              </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {g.campos.map((c) => (
                   <div key={c.chave} className={c.tipo === 'lista' ? 'md:col-span-2' : ''} data-testid={`campo-${c.chave}`} data-faltando={c.faltando || undefined}>

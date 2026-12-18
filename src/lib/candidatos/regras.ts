@@ -312,3 +312,50 @@ export function lerErroDoRh(status: number, corpo: unknown): ErroDoRh {
 
 export const soDigitos = (v: string | null | undefined) => (v ?? '').replace(/\D/g, '');
 export const cnpjValido = (v: string | null | undefined) => soDigitos(v).length === 14;
+
+/* ─────────────── apresentação da lista (v1.254.1) ─────────────── */
+
+export interface Progresso { feitas: number; total: number; pct: number; atual: string }
+
+/** Quanto do caminho já foi: etapas concluídas ÷ total. `atual` = a primeira em andamento (ou reprovada). */
+export function progressoDasEtapas(etapas: Etapa[], etapaInformada = ''): Progresso {
+  const total = etapas.length;
+  const feitas = etapas.filter((e) => e.situacao === 'concluida').length;
+  const atual = etapaInformada || etapas.find((e) => e.situacao === 'reprovada')?.nome || etapas.find((e) => e.situacao === 'atual')?.nome || '';
+  return { feitas, total, pct: total ? Math.round((feitas / total) * 100) : 0, atual };
+}
+
+/** "Maria Exemplo da Silva" → "MS" (primeiro e último nome). */
+export function iniciaisDoNome(nome: string): string {
+  const ps = nome.trim().split(/\s+/).filter((p) => p.length > 0);
+  if (ps.length === 0) return '?';
+  const a = ps[0]![0] ?? '';
+  const b = ps.length > 1 ? ps[ps.length - 1]![0] ?? '' : '';
+  return (a + b).toUpperCase();
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export interface FiltroDaLista { busca: string; etapa: string; soComVoce: boolean }
+
+/** Busca por nome, cargo ou unidade (todas as palavras, sem acento) + etapa + "é com você". */
+export function filtrarCandidatos<T extends CandidatoResumo & { unitName?: string }>(xs: T[], f: FiltroDaLista): T[] {
+  const termos = semAcento(f.busca).split(/\s+/).filter(Boolean);
+  return xs.filter((c) => {
+    if (f.soComVoce && !c.precisaDoGerente) return false;
+    if (f.etapa && c.etapa !== f.etapa) return false;
+    if (termos.length === 0) return true;
+    const alvo = semAcento(`${c.nome} ${c.cargo} ${c.unitName ?? ''}`);
+    return termos.every((t) => alvo.includes(t));
+  });
+}
+
+/** As etapas que aparecem na lista, com a contagem — na ORDEM do processo (a das etapas do primeiro candidato que a tiver). */
+export function contagemPorEtapa(xs: CandidatoResumo[]): { etapa: string; qtd: number }[] {
+  const ordem: string[] = [];
+  for (const c of xs) for (const e of c.etapas) if (!ordem.includes(e.nome)) ordem.push(e.nome);
+  const mapa = new Map<string, number>();
+  for (const c of xs) if (c.etapa) mapa.set(c.etapa, (mapa.get(c.etapa) ?? 0) + 1);
+  const pos = (n: string) => { const i = ordem.indexOf(n); return i < 0 ? 999 : i; };
+  return [...mapa.entries()].map(([etapa, qtd]) => ({ etapa, qtd })).sort((a, b) => pos(a.etapa) - pos(b.etapa) || a.etapa.localeCompare(b.etapa, 'pt-BR'));
+}

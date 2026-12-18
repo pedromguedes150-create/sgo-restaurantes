@@ -6,6 +6,8 @@ import { LargeTitle } from '@/components/layout/page-chrome';
 import { StatusBadge } from '@/components/ui/ds/status-badge';
 import { CandidatoClient } from '@/components/candidatos/candidato-client';
 import { getCandidato, permissoesDeCandidatos } from '@/lib/candidatos/rh';
+import { iniciaisDoNome, progressoDasEtapas } from '@/lib/candidatos/regras';
+import { Iniciais } from '@/components/candidatos/linha-de-etapas';
 import { shortUnitName } from '@/lib/unit-name';
 
 export const dynamic = 'force-dynamic';
@@ -32,18 +34,34 @@ export default async function CandidatoPage({ params, searchParams }: { params: 
     );
   }
   const c = r.candidato;
+  const p = progressoDasEtapas(c.etapas);
   return (
     <div className="space-y-4">
       {voltar}
-      <LargeTitle
-        title={c.nome}
-        subtitle={<span className="flex flex-wrap items-center gap-2">
-          {c.precisaDoGerente && <StatusBadge tone="brand">É com você</StatusBadge>}
-          <StatusBadge tone="info">{c.etapa || c.situacao || '—'}</StatusBadge>
-          <span>{[c.cargo, shortUnitName(r.unidade.nome)].filter(Boolean).join(' · ')}</span>
-          {c.vaga?.codigoSgo && <span>Vaga <b>{c.vaga.codigoSgo}</b></span>}
-        </span>}
-      />
+      <LargeTitle title={c.nome} subtitle={[c.cargo, shortUnitName(r.unidade.nome)].filter(Boolean).join(' · ')} />
+
+      {/* ── Cabeçalho: quem é, onde está e quanto falta ── */}
+      <section className="sgo-panel sgo-panel--solid relative overflow-hidden p-4 pl-5" data-testid="cabecalho-do-candidato">
+        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${c.precisaDoGerente ? 'bg-brand' : 'bg-success'}`} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Iniciais texto={iniciaisDoNome(c.nome)} destaque={c.precisaDoGerente} grande />
+          <div className="min-w-[10rem] flex-1">
+            <p className="sgo-type-11 font-semibold text-ink-500">Etapa atual</p>
+            <p className="break-words sgo-type-17 font-bold leading-tight text-ink-900">{c.etapa || c.situacao || '—'}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {c.precisaDoGerente ? <StatusBadge tone="brand">É com você</StatusBadge> : <StatusBadge tone="neutral">Com o RH</StatusBadge>}
+              {c.vaga?.codigoSgo && <span className="text-xs text-ink-500">Vaga <b className="text-ink-900">{c.vaga.codigoSgo}</b></span>}
+            </div>
+          </div>
+          {p.total > 0 && (
+            <div className="w-full sm:w-56" data-testid="progresso-do-candidato">
+              <div className="flex items-baseline justify-between text-[11px] text-ink-500"><span>{p.feitas} de {p.total} etapas</span><b className="text-sm text-ink-900">{p.pct}%</b></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full bg-success" style={{ width: `${p.pct}%` }} /></div>
+            </div>
+          )}
+        </div>
+      </section>
+
       {!perm.editar && <p className="rounded-card border border-line bg-sunken p-3 text-sm text-ink-900">Seu perfil só consulta os candidatos.</p>}
       <CandidatoClient inicial={c} listas={r.listas} unidadeId={r.unidade.id} podeEditar={perm.editar} />
     </div>
