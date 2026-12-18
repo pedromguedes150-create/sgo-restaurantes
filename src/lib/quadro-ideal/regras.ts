@@ -80,8 +80,17 @@ export function funcaoDoCargo(cargo: string | null | undefined): Funcao | null {
 
 export type QuadroDaUnidade = Partial<Record<Funcao, number>>;
 
+/** Onde uma pessoa conta no quadro, quando o cargo do RH não diz a função real. 'FORA' = não entra na conta. */
+export type Alocacao = Funcao | 'FORA';
+/** unidade → colaborador → função. Só o que foi alocado À MÃO mora aqui; o resto segue o cargo do RH. */
+export type AlocacoesDoQuadro = Record<string, Record<string, Alocacao>>;
+export const ehAlocacao = (v: unknown): v is Alocacao => v === 'FORA' || ehFuncao(v);
+export const rotuloDaAlocacao = (a: Alocacao) => (a === 'FORA' ? 'Fora do quadro' : rotuloDaFuncao(a));
+
 export interface ConfigDoQuadro {
   unidades: Record<string, QuadroDaUnidade>;
+  /** Alocações manuais (v1.255.0). */
+  alocacoes: AlocacoesDoQuadro;
   /** Limite global de vagas autorizadas no ciclo. */
   limite: number;
   /** Início do ciclo (AAAA-MM-DD): contratações a partir daqui consomem o limite. */
@@ -108,7 +117,7 @@ export function normalizarQuadro(v: unknown): QuadroDaUnidade {
 
 /** PURA: o que estiver gravado vira uma configuração válida (nunca lança). */
 export function lerConfig(valor: string | null | undefined): ConfigDoQuadro {
-  const vazio: ConfigDoQuadro = { unidades: {}, limite: LIMITE_PADRAO, cicloInicio: CICLO_PADRAO };
+  const vazio: ConfigDoQuadro = { unidades: {}, alocacoes: {}, limite: LIMITE_PADRAO, cicloInicio: CICLO_PADRAO };
   if (!valor) return vazio;
   try {
     const v = JSON.parse(valor) as Record<string, unknown>;
@@ -121,9 +130,19 @@ export function lerConfig(valor: string | null | undefined): ConfigDoQuadro {
         if (Object.keys(limpo).length > 0) unidades[id] = limpo;
       }
     }
+    const alocacoes: AlocacoesDoQuadro = {};
+    if (v.alocacoes && typeof v.alocacoes === 'object') {
+      for (const [uid, porPessoa] of Object.entries(v.alocacoes as Record<string, unknown>)) {
+        if (!uid || uid.length > 64 || !porPessoa || typeof porPessoa !== 'object') continue;
+        const limpo: Record<string, Alocacao> = {};
+        for (const [cid, a] of Object.entries(porPessoa as Record<string, unknown>)) if (cid && cid.length <= 64 && ehAlocacao(a)) limpo[cid] = a;
+        if (Object.keys(limpo).length > 0) alocacoes[uid] = limpo;
+      }
+    }
     const limite = Number(v.limite);
     return {
       unidades,
+      alocacoes,
       limite: Number.isInteger(limite) && limite >= 0 && limite <= MAX_LIMITE ? limite : LIMITE_PADRAO,
       cicloInicio: ehDia(v.cicloInicio) ? v.cicloInicio : CICLO_PADRAO,
     };
@@ -196,7 +215,18 @@ export interface LinhaDaFuncao {
   emAndamento: number;
   /** O que ainda falta pedir: ideal − atual − em andamento (nunca negativo). */
   aPedir: number;
-  pessoas: { id: string; nome: string; cargo: string }[];
+  pessoas: PessoaDoQuadro[];
+}
+
+/** Uma pessoa no detalhe: o cargo do RH, onde o cargo a colocaria e se alguém a alocou à mão. */
+export interface PessoaDoQuadro {
+  id: string;
+  nome: string;
+  cargo: string;
+  /** Onde o CARGO DO RH a colocaria (null = cargo fora das funções do quadro). */
+  peloCargo: Funcao | null;
+  /** Alocação manual em vigor nesta unidade (null = segue o cargo). */
+  alocadaEm: Alocacao | null;
 }
 
 export interface CartaoDaUnidade {
@@ -216,8 +246,16 @@ export interface CartaoDaUnidade {
   /** Falta numa função e sobra em outra da MESMA unidade. */
   desequilibrio: boolean;
   funcoes: LinhaDaFuncao[];
-  /** Ativos no RH que não entram na conta (cargo sem função, ou liderança não parametrizada). */
-  foraDoQuadro: { id: string; nome: string; cargo: string }[];
+  /** Ativos no RH que não entram na conta: cargo sem função do quadro, ou tirados à mão. */
+  foraDoQuadro: PessoaDoQuadro[];
+  /**
+   * Gerentes e encarregados quando a unidade NÃO parametrizou Liderança: não
+   * entram no total (a planilha não os lista), mas têm bloco próprio na tela —
+   * não ficam misturados com vigia e motorista.
+   */
+  lideranca: PessoaDoQuadro[];
+  /** Quantas pessoas desta unidade estão alocadas à mão. */
+  alocadasAMao: number;
   /** Vagas em andamento cujo cargo não casa com função nenhuma. */
   vagasSemFuncao: number;
   codigosEmAndamento: string[];
@@ -245,6 +283,8 @@ export interface QuadroDaRede {
 export interface TelaDoQuadro extends QuadroDaRede {
   limite: ControleDoLimite;
   podeAlterar: boolean;
+  /** Quem pode alocar uma pessoa numa função diferente da do cargo. */
+  podeAlocar: boolean;
   /** Unidades do alcance que a base da planilha sabe preencher e ainda estão sem parâmetro. */
   daBase: { unitId: string; nome: string; total: number }[];
   quadros: Record<string, QuadroDaUnidade>;
@@ -269,7 +309,7 @@ export function montarQuadro(entrada: {
   unidades: UnidadeEntrada[];
   colaboradores: ColaboradorEntrada[];
   posicoes: PosicaoEntrada[];
-  config: Pick<ConfigDoQuadro, 'unidades'>;
+  config: Pick<ConfigDoQuadro, 'unidades'> & { alocacoes?: AlocacoesDoQuadro };
   saldoDaRede: number;
 }): QuadroDaRede {
   const { unidades, colaboradores, posicoes, config, saldoDaRede } = entrada;
@@ -281,12 +321,21 @@ export function montarQuadro(entrada: {
     const conta = (f: Funcao) => !POR_CHAVE.get(f)?.opcional || (quadro[f] ?? 0) > 0;
 
     const pessoasPor = new Map<Funcao, LinhaDaFuncao['pessoas']>();
-    const fora: CartaoDaUnidade['foraDoQuadro'] = [];
+    const fora: PessoaDoQuadro[] = [];
+    const lideranca: PessoaDoQuadro[] = [];
+    const maos = config.alocacoes?.[u.id] ?? {};
+    let alocadasAMao = 0;
     for (const c of colaboradores) {
       if (!c.unitIds.includes(u.id)) continue;
-      const f = funcaoDoCargo(c.cargo);
-      const p = { id: c.id, nome: c.nome, cargo: (c.cargo ?? '').trim() || 'Sem cargo no RH' };
-      if (f && conta(f)) pessoasPor.set(f, [...(pessoasPor.get(f) ?? []), p]);
+      const peloCargo = funcaoDoCargo(c.cargo);
+      const alocadaEm = maos[c.id] ?? null;
+      if (alocadaEm) alocadasAMao++;
+      /* A alocação à mão vence o cargo: "encarregado" na carteira que na prática é churrasqueiro conta como churrasqueiro. */
+      const f = alocadaEm === 'FORA' ? null : alocadaEm ?? peloCargo;
+      const p: PessoaDoQuadro = { id: c.id, nome: c.nome, cargo: (c.cargo ?? '').trim() || 'Sem cargo no RH', peloCargo, alocadaEm };
+      /* Alocada à mão numa função conta SEMPRE — inclusive em Liderança não parametrizada: foi uma decisão. */
+      if (f && (conta(f) || alocadaEm)) pessoasPor.set(f, [...(pessoasPor.get(f) ?? []), p]);
+      else if (f === 'LIDERANCA') lideranca.push(p);
       else fora.push(p);
     }
 
@@ -320,6 +369,7 @@ export function montarQuadro(entrada: {
       emAndamento, aPedir, disponiveis: Math.min(aPedir, Math.max(0, saldoDaRede)),
       desequilibrio: parametrizada && funcoes.some((l) => l.diferenca < 0) && funcoes.some((l) => l.diferenca > 0),
       funcoes, foraDoQuadro: fora.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      lideranca: lideranca.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), alocadasAMao,
       vagasSemFuncao, codigosEmAndamento: [...codigos].sort(),
     };
   }).sort((a, b) => ORDEM_DO_STATUS[a.status] - ORDEM_DO_STATUS[b.status] || a.diferenca - b.diferenca || a.nome.localeCompare(b.nome, 'pt-BR'));

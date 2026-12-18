@@ -3,11 +3,16 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Briefcase, Pencil, Shuffle, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Briefcase, CircleGauge, Hand, Pencil, Shuffle, SlidersHorizontal, Target, UserCheck, UserPlus, Users } from 'lucide-react';
 import { SgoDrawer } from '@/components/sgo/sgo-drawer';
 import { SgoModal } from '@/components/sgo/sgo-modal';
+import { SgoKpi, SgoKpis } from '@/components/sgo/sgo-kpi';
+import { Select } from '@/components/ui/ds/select';
 import { Input } from '@/components/ui/input';
-import { comSinal, FUNCOES, ROTULO_DO_STATUS, type CartaoDaUnidade, type Funcao, type QuadroDaUnidade, type StatusDoQuadro, type TelaDoQuadro } from '@/lib/quadro-ideal/regras';
+import {
+  comSinal, FUNCOES, ROTULO_DO_STATUS, rotuloDaAlocacao, rotuloDaFuncao,
+  type Alocacao, type CartaoDaUnidade, type Funcao, type LinhaDaFuncao, type PessoaDoQuadro, type QuadroDaUnidade, type StatusDoQuadro, type TelaDoQuadro,
+} from '@/lib/quadro-ideal/regras';
 
 /* Verde = completo · vermelho = déficit · amarelo = excedente · cinza = não parametrizada. */
 const COR: Record<StatusDoQuadro, { faixa: string; texto: string; selo: string; barra: string }> = {
@@ -19,12 +24,15 @@ const COR: Record<StatusDoQuadro, { faixa: string; texto: string; selo: string; 
 type Filtro = 'TODAS' | StatusDoQuadro;
 const pctBR = (n: number | null) => (n === null ? '—' : `${String(n).replace('.', ',')}%`);
 const dataBR = (iso: string) => iso.split('-').reverse().join('/');
+const iniciais = (nome: string) => { const p = nome.trim().split(/\s+/); return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1]?.[0] ?? '' : '')).toUpperCase() || '?'; };
+const SEGUIR_O_CARGO = 'CARGO';
 
 /**
- * QUADRO IDEAL DE FUNCIONÁRIOS (v1.250.0) — todas as unidades de uma vez: um
- * cartão compacto por unidade (ideal × atual × vagas), o consolidado da rede e
- * o limite de vagas no topo. O clique abre o detalhe por função. Tudo já vem
- * calculado do servidor; aqui só se filtra e se abre.
+ * QUADRO IDEAL DE FUNCIONÁRIOS — todas as unidades de uma vez: indicadores da
+ * rede, o limite de vagas e um cartão por unidade (ideal × atual × vagas). O
+ * clique abre o detalhe por função, com as PESSOAS — e, para quem pode, a
+ * alocação à mão de quem tem na carteira um cargo diferente da função real
+ * (v1.255.0). Tudo já vem calculado do servidor; aqui só se filtra e se abre.
  */
 export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
   const router = useRouter();
@@ -39,6 +47,8 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
   const { rede, limite, cartoes, remanejamentos } = tela;
   const visiveis = useMemo(() => (filtro === 'TODAS' ? cartoes : cartoes.filter((c) => c.status === filtro)), [cartoes, filtro]);
   const cartao = cartoes.find((c) => c.unitId === aberta) ?? null;
+  const ativosNaRede = useMemo(() => cartoes.reduce((s, c) => s + c.atual + c.foraDoQuadro.length + c.lideranca.length, 0), [cartoes]);
+  const nadaParametrizado = rede.parametrizadas === 0;
 
   async function enviar(corpo: Record<string, unknown>): Promise<Record<string, unknown> | null> {
     setOcupado(true); setErro(null);
@@ -58,28 +68,42 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
 
   const usoPct = limite.limite > 0 ? Math.min(100, (limite.usadas / limite.limite) * 100) : limite.usadas > 0 ? 100 : 0;
   const andPct = limite.limite > 0 ? Math.min(100, (limite.emAndamento / limite.limite) * 100) : 0;
+  const tomDaDiferenca = nadaParametrizado ? 'gray' as const : rede.diferenca < 0 ? 'red' as const : rede.diferenca > 0 ? 'amber' as const : 'green' as const;
 
   return (
     <div className="space-y-4" data-testid="quadro-ideal">
-      {/* Consolidado da rede + limite de vagas */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        <section className="sgo-panel sgo-panel--solid p-4 lg:col-span-2" data-testid="consolidado-da-rede">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="sgo-type-13 font-bold text-ink-900">{rede.unidades > 1 ? 'Rede' : 'Unidade'}</h2>
-            <p className="text-xs text-ink-500">{rede.parametrizadas} de {rede.unidades} unidade(s) com quadro parametrizado</p>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
-            <Numero rotulo="Quadro ideal" valor={rede.ideal} />
-            <Numero rotulo="Quadro atual" valor={rede.atual} apoio="ativos no RH" />
-            <Numero rotulo={rede.diferenca < 0 ? 'Déficit' : rede.diferenca > 0 ? 'Excedente' : 'Diferença'} valor={comSinal(rede.diferenca)} cor={rede.parametrizadas === 0 ? undefined : rede.diferenca < 0 ? 'text-danger' : rede.diferenca > 0 ? 'text-warning' : 'text-success'} apoio={rede.faltam || rede.sobram ? `faltam ${rede.faltam} · sobram ${rede.sobram}` : undefined} />
-            <Numero rotulo="Ocupação" valor={pctBR(rede.ocupacaoPct)} />
-            <Numero rotulo="Vagas em andamento" valor={rede.emAndamento} apoio="em Solicitação de Vagas" />
-          </div>
-          {rede.ocupacaoPct !== null && (
-            <div className="mt-3 h-2 overflow-hidden rounded-pill bg-sunken" aria-hidden="true">
-              <div className={`h-full rounded-pill ${rede.diferenca < 0 ? 'bg-danger' : rede.diferenca > 0 ? 'bg-warning' : 'bg-success'}`} style={{ width: `${Math.min(100, rede.ocupacaoPct)}%` }} />
+      {/* Primeiro passo: sem quadro nenhum, a tela inteira fica em traços — o convite vem antes dos números. */}
+      {tela.podeAlterar && tela.daBase.length > 0 && (
+        <section className={`sgo-panel sgo-panel--solid relative overflow-hidden p-4 pl-5 ${nadaParametrizado ? 'border-brand' : ''}`} data-testid="aviso-da-base">
+          <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-brand" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-[12rem] flex-1">
+              <h2 className="text-sm font-bold text-ink-900">{nadaParametrizado ? 'Comece definindo o quadro ideal' : `${tela.daBase.length} unidade(s) ainda sem quadro ideal`}</h2>
+              <p className="mt-1 text-xs text-ink-700">
+                A planilha de escalas de dezembro/2026 já tem o quadro de: {tela.daBase.map((b) => `${b.nome} (${b.total})`).join(' · ')}. Carregar preenche só quem está sem quadro; depois você ajusta unidade por unidade.
+              </p>
             </div>
-          )}
+            <button type="button" className="sgo-btn sgo-btn--primary" disabled={ocupado} data-testid="carregar-base"
+              onClick={async () => { const r = await enviar({ acao: 'base' }); if (r) setAviso(`${String(r.alteradas ?? 0)} unidade(s) preenchida(s) com a base da planilha.`); }}>
+              Carregar a base da planilha
+            </button>
+          </div>
+        </section>
+      )}
+      {aviso && <p className="text-xs font-semibold text-success" role="status">{aviso}</p>}
+      {erro && !aberta && !limiteAberto && <p className="text-xs font-semibold text-danger" role="alert">{erro}</p>}
+
+      {/* Indicadores da rede + limite de vagas */}
+      <div className="grid gap-3 xl:grid-cols-3">
+        <section data-testid="consolidado-da-rede" className="min-w-0 xl:col-span-2">
+          <SgoKpis flush className="!grid-cols-2 md:!grid-cols-3">
+            <SgoKpi label="Quadro ideal" value={nadaParametrizado ? '—' : rede.ideal} icon={Target} tone="blue" meta={`${rede.parametrizadas} de ${rede.unidades} unidade(s) com quadro`} />
+            <SgoKpi label="Quadro atual" value={nadaParametrizado ? ativosNaRede : rede.atual} icon={Users} tone="sky" meta={nadaParametrizado ? 'ativos no RH' : 'ativos no RH, nas unidades com quadro'} />
+            <SgoKpi label={rede.diferenca < 0 ? 'Déficit' : rede.diferenca > 0 ? 'Excedente' : 'Diferença'} value={nadaParametrizado ? '—' : comSinal(rede.diferenca)} icon={UserCheck} tone={tomDaDiferenca} meta={rede.faltam || rede.sobram ? `faltam ${rede.faltam} · sobram ${rede.sobram}` : nadaParametrizado ? 'sem quadro para comparar' : 'quadro fechado'} />
+            <SgoKpi label="Ocupação" value={pctBR(rede.ocupacaoPct)} icon={CircleGauge} tone={tomDaDiferenca} meta="atual ÷ ideal" />
+            <SgoKpi label="Vagas em andamento" value={rede.emAndamento} icon={Briefcase} tone="violet" meta="em Solicitação de Vagas" href="/modulos/vagas" />
+            <SgoKpi label="Unidades em déficit" value={nadaParametrizado ? '—' : rede.deficit} icon={Hand} tone={rede.deficit > 0 ? 'red' : 'green'} meta={nadaParametrizado ? 'sem quadro para comparar' : `${rede.excedente} com excedente · ${rede.completas} completa(s)`} />
+          </SgoKpis>
         </section>
 
         <section className="sgo-panel sgo-panel--solid p-4" data-testid="limite-de-vagas">
@@ -108,36 +132,22 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
         </section>
       </div>
 
-      {tela.podeAlterar && tela.daBase.length > 0 && (
-        <div className="sgo-panel sgo-panel--solid flex flex-wrap items-center justify-between gap-3 p-3" data-testid="aviso-da-base">
-          <p className="min-w-[12rem] flex-1 text-xs text-ink-700">
-            <b className="text-ink-900">{tela.daBase.length} unidade(s) sem quadro</b> têm base na planilha de escalas de dezembro/2026: {tela.daBase.map((b) => `${b.nome} (${b.total})`).join(' · ')}. Carregar não altera unidade já parametrizada.
-          </p>
-          <button type="button" className="sgo-btn sgo-btn--primary sgo-btn--sm" disabled={ocupado} data-testid="carregar-base"
-            onClick={async () => { const r = await enviar({ acao: 'base' }); if (r) setAviso(`${String(r.alteradas ?? 0)} unidade(s) preenchida(s) com a base da planilha.`); }}>
-            Carregar a base da planilha
-          </button>
-        </div>
-      )}
-      {aviso && <p className="text-xs font-semibold text-success" role="status">{aviso}</p>}
-      {erro && !aberta && !limiteAberto && <p className="text-xs font-semibold text-danger" role="alert">{erro}</p>}
-
-      {/* Filtro por situação */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por situação">
-        {([['TODAS', 'Todas', rede.unidades], ['DEFICIT', 'Déficit', rede.deficit], ['EXCEDENTE', 'Excedente', rede.excedente], ['COMPLETO', 'Completo', rede.completas], ['SEM_PARAMETRO', 'Não parametrizada', rede.semParametro]] as [Filtro, string, number][]).map(([f, rotulo, n]) => (
+      {/* Filtro por situação — no celular rola de lado dentro da faixa */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filtrar por situação">
+        {([['TODAS', 'Todas', rede.unidades], ['DEFICIT', 'Déficit', rede.deficit], ['EXCEDENTE', 'Excedente', rede.excedente], ['COMPLETO', 'Completo', rede.completas], ['SEM_PARAMETRO', 'Sem quadro', rede.semParametro]] as [Filtro, string, number][]).map(([f, rotulo, n]) => (
           <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)} data-testid={`filtro-${f}`}
-            className={`inline-flex min-h-[2rem] items-center gap-2 rounded-pill border px-3 text-xs font-semibold outline-none transition-colors focus-visible:shadow-sgo-focus ${filtro === f ? 'border-brand bg-brand-tint text-brand' : 'border-line bg-surface text-ink-700 hover:border-line-strong'}`}>
-            {f !== 'TODAS' && <i className={`h-2 w-2 rounded-pill ${COR[f].faixa}`} aria-hidden="true" />}
-            {rotulo} <span className="tabular-nums text-ink-500">{n}</span>
+            className={`inline-flex min-h-[2.5rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-pill border px-4 text-xs font-semibold outline-none transition-colors focus-visible:shadow-sgo-focus ${filtro === f ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-ink-700 hover:border-brand'}`}>
+            {f !== 'TODAS' && filtro !== f && <i className={`h-2 w-2 rounded-pill ${COR[f].faixa}`} aria-hidden="true" />}
+            {rotulo} <span className="tabular-nums opacity-80">{n}</span>
           </button>
         ))}
       </div>
 
       {/* Um cartão por unidade */}
       {visiveis.length === 0 ? (
-        <p className="sgo-panel sgo-panel--solid p-4 text-sm text-ink-500">Nenhuma unidade nesta situação.</p>
+        <p className="sgo-panel sgo-panel--solid p-6 text-center text-sm text-ink-500">Nenhuma unidade nesta situação.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="cartoes-das-unidades">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="cartoes-das-unidades">
           {visiveis.map((c) => <li key={c.unitId}><Cartao c={c} onAbrir={() => { setErro(null); setEditando(false); setAberta(c.unitId); }} /></li>)}
         </ul>
       )}
@@ -145,7 +155,7 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
       {/* Remanejamento */}
       {remanejamentos.length > 0 && (
         <section className="sgo-panel sgo-panel--solid p-4" data-testid="remanejamentos">
-          <h2 className="flex items-center gap-2 sgo-type-13 font-bold text-ink-900"><Shuffle className="h-4 w-4 text-brand" /> Oportunidades de remanejamento</h2>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-ink-900"><Shuffle className="h-4 w-4 text-brand" /> Oportunidades de remanejamento</h2>
           <p className="text-xs text-ink-500">Onde sobra gente de uma função e falta a mesma função em outra unidade. É sugestão: nada é movido, e a distância entre as unidades não entra na conta.</p>
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {remanejamentos.map((r, i) => (
@@ -159,7 +169,7 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
       )}
 
       <p className="text-xs text-ink-500">
-        Quadro atual = colaboradores ativos sincronizados do RH, alocados na função pelo cargo. Quem tem cargo fora das funções do quadro (ex.: vigia) aparece no detalhe da unidade e não entra na conta. Colaborador ligado a duas unidades conta nas duas.
+        Quadro atual = colaboradores ativos sincronizados do RH. Cada pessoa conta na função do CARGO do RH — ou na função em que foi alocada à mão, quando o cargo da carteira não é a função real. Colaborador ligado a duas unidades conta nas duas.
       </p>
 
       {/* Detalhe da unidade */}
@@ -171,7 +181,7 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
         footer={cartao && (
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             {tela.podeAlterar && !editando
-              ? <button type="button" className="sgo-btn" onClick={() => { setErro(null); setEditando(true); }} data-testid="editar-quadro"><Pencil className="h-4 w-4" /> Alterar quadro ideal</button>
+              ? <button type="button" className="sgo-btn" onClick={() => { setErro(null); setEditando(true); }} data-testid="editar-quadro"><Pencil className="h-4 w-4" /> {cartao.status === 'SEM_PARAMETRO' ? 'Definir quadro ideal' : 'Alterar quadro ideal'}</button>
               : <span />}
             <Link href={`/modulos/vagas/nova?unidade=${cartao.unitId}`} className="sgo-btn sgo-btn--primary" data-testid="solicitar-vaga"><UserPlus className="h-4 w-4" /> Solicitar vaga</Link>
           </div>
@@ -183,7 +193,10 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
               onCancelar={() => setEditando(false)}
               onSalvar={async (quadro) => { const r = await enviar({ acao: 'quadro', unitId: cartao.unitId, quadro }); if (r) setEditando(false); }}
             />
-          : <DetalheDaUnidade c={cartao} saldo={limite.saldo} />)}
+          : <DetalheDaUnidade
+              c={cartao} saldo={limite.saldo} podeAlocar={tela.podeAlocar} ocupado={ocupado} erro={erro}
+              onAlocar={(collaboratorId, funcao) => { void enviar({ acao: 'alocar', unitId: cartao.unitId, collaboratorId, funcao }); }}
+            />)}
       </SgoDrawer>
 
       {/* Limite e ciclo */}
@@ -198,62 +211,67 @@ export function QuadroIdealClient({ tela }: { tela: TelaDoQuadro }) {
   );
 }
 
-function Numero({ rotulo, valor, apoio, cor }: { rotulo: string; valor: number | string; apoio?: string; cor?: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="sgo-type-11 font-semibold text-ink-500">{rotulo}</p>
-      <p className={`sgo-type-24 font-bold tabular-nums leading-tight ${cor ?? 'text-ink-900'}`}>{valor}</p>
-      {apoio && <p className="text-xs leading-tight text-ink-500">{apoio}</p>}
-    </div>
-  );
-}
-
 function Cartao({ c, onAbrir }: { c: CartaoDaUnidade; onAbrir: () => void }) {
   const cor = COR[c.status];
   const sem = c.status === 'SEM_PARAMETRO';
+  const ativos = c.atual + c.foraDoQuadro.length + c.lideranca.length;
+  /* O que chama a atenção primeiro: onde falta (ou sobra) gente; sem quadro, as funções com mais gente. */
+  const destaques = sem
+    ? [...c.funcoes].sort((a, b) => b.atual - a.atual).slice(0, 4).map((l) => ({ k: l.funcao, texto: `${l.label} ${l.atual}`, classe: 'sgo-tag sgo-tag--gray' }))
+    : [...c.funcoes].filter((l) => l.diferenca !== 0).sort((a, b) => a.diferenca - b.diferenca).slice(0, 4).map((l) => ({ k: l.funcao, texto: `${l.label} ${comSinal(l.diferenca)}`, classe: l.diferenca < 0 ? 'sgo-tag sgo-tag--red' : 'sgo-tag sgo-tag--amber' }));
   return (
     <button
       type="button" onClick={onAbrir} data-testid="cartao-da-unidade" data-status={c.status}
-      className="sgo-panel sgo-panel--solid relative flex h-full w-full flex-col overflow-hidden p-3 pt-4 text-left outline-none transition-shadow hover:shadow-sgo-card-hover focus-visible:shadow-sgo-focus"
+      className="sgo-panel sgo-panel--solid relative flex h-full w-full flex-col overflow-hidden p-4 pl-5 text-left outline-none transition-shadow hover:shadow-sgo-card-hover focus-visible:shadow-sgo-focus"
     >
-      <span className={`absolute inset-x-0 top-0 h-1 ${cor.faixa}`} aria-hidden="true" />
+      <span className={`absolute inset-y-0 left-0 w-1 ${cor.faixa}`} aria-hidden="true" />
       <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0 break-words sgo-type-13 font-bold leading-tight text-ink-900">{c.nome}</span>
+        <span className="min-w-0 break-words text-sm font-bold leading-tight text-ink-900">{c.nome}</span>
         <span className={`${cor.selo} shrink-0`}>{sem ? 'Sem quadro' : ROTULO_DO_STATUS[c.status]}</span>
       </span>
 
-      <span className="mt-2 flex items-baseline gap-1">
-        <span className={`sgo-type-24 font-bold tabular-nums leading-none ${sem ? 'text-ink-700' : cor.texto}`}>{c.atual}</span>
-        <span className="text-xs tabular-nums text-ink-500">/ {sem ? '—' : c.ideal}</span>
-        {!sem && c.diferenca !== 0 && <span className={`ml-auto text-xs font-bold tabular-nums ${cor.texto}`}>{comSinal(c.diferenca)}</span>}
+      <span className="mt-3 flex items-end gap-2">
+        <span className={`sgo-type-24 font-bold tabular-nums leading-none ${sem ? 'text-ink-900' : cor.texto}`}>{sem ? ativos : c.atual}</span>
+        <span className="text-xs text-ink-500">{sem ? 'ativo(s) no RH' : <>de <b className="tabular-nums text-ink-900">{c.ideal}</b> no quadro ideal</>}</span>
+        {!sem && c.diferenca !== 0 && <span className={`ml-auto text-sm font-bold tabular-nums ${cor.texto}`}>{comSinal(c.diferenca)}</span>}
       </span>
-      <span className="mt-2 block h-1.5 overflow-hidden rounded-pill bg-sunken" aria-hidden="true">
-        <span className={`block h-full rounded-pill ${cor.barra}`} style={{ width: `${sem ? 0 : Math.min(100, c.ocupacaoPct ?? 0)}%` }} />
-      </span>
+      {!sem && (
+        <span className="mt-2 block h-2 overflow-hidden rounded-pill bg-sunken" aria-hidden="true">
+          <span className={`block h-full rounded-pill ${cor.barra}`} style={{ width: `${Math.min(100, c.ocupacaoPct ?? 0)}%` }} />
+        </span>
+      )}
 
-      <span className="mt-2 flex justify-between gap-2 text-xs text-ink-500">
-        <Mini rotulo="Ocupação" valor={pctBR(c.ocupacaoPct)} />
-        <Mini rotulo="Vagas" titulo="Vagas em andamento" valor={c.emAndamento} destaque={c.emAndamento > 0} />
-        <Mini rotulo="A pedir" titulo="Vagas disponíveis para solicitação" valor={sem ? '—' : c.disponiveis} destaque={c.disponiveis > 0} />
+      {destaques.length > 0 && (
+        <span className="mt-3 flex flex-wrap gap-1" data-testid="destaques-da-unidade">
+          {destaques.map((d) => <span key={d.k} className={d.classe}>{d.texto}</span>)}
+        </span>
+      )}
+
+      <span className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-ink-500" style={{ marginTop: 'auto' }}>
+        {!sem && <span><b className="tabular-nums text-ink-900">{pctBR(c.ocupacaoPct)}</b> ocupação</span>}
+        <span title="Vagas em andamento"><b className={`tabular-nums ${c.emAndamento > 0 ? 'text-ink-900' : ''}`}>{c.emAndamento}</b> vaga(s)</span>
+        {!sem && <span title="Vagas disponíveis para solicitação"><b className={`tabular-nums ${c.disponiveis > 0 ? 'text-danger' : ''}`}>{c.disponiveis}</b> a pedir</span>}
+        {c.lideranca.length > 0 && <span><b className="tabular-nums text-ink-900">{c.lideranca.length}</b> liderança</span>}
+        {c.alocadasAMao > 0 && <span className="inline-flex items-center gap-1" data-testid="selo-alocadas"><Hand className="h-3 w-3" aria-hidden /> {c.alocadasAMao} alocada(s) à mão</span>}
       </span>
       {c.desequilibrio && <span className="mt-2 text-xs text-ink-500">Desbalanceado entre funções</span>}
-      {sem && <span className="mt-2 text-xs text-ink-500">{c.atual + c.foraDoQuadro.length} ativo(s) no RH</span>}
     </button>
   );
 }
 
-function Mini({ rotulo, titulo, valor, destaque }: { rotulo: string; titulo?: string; valor: number | string; destaque?: boolean }) {
-  return (
-    <span className="min-w-0" title={titulo}>
-      <span className={`block text-xs font-bold tabular-nums ${destaque ? 'text-ink-900' : 'text-ink-700'}`}>{valor}</span>
-      <span className="block leading-tight">{rotulo}</span>
-    </span>
-  );
+interface DetalheProps {
+  c: CartaoDaUnidade;
+  saldo: number;
+  podeAlocar?: boolean;
+  ocupado?: boolean;
+  erro?: string | null;
+  onAlocar?: (collaboratorId: string, funcao: Alocacao | null) => void;
 }
 
 /** O miolo do detalhe (exportado: o drawer é portal e não aparece no render de servidor dos testes). */
-export function DetalheDaUnidade({ c, saldo }: { c: CartaoDaUnidade; saldo: number }) {
+export function DetalheDaUnidade({ c, saldo, podeAlocar = false, ocupado = false, erro = null, onAlocar }: DetalheProps) {
   const sem = c.status === 'SEM_PARAMETRO';
+  const aloca = podeAlocar && onAlocar ? onAlocar : null;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" data-testid="numeros-da-unidade">
@@ -264,60 +282,123 @@ export function DetalheDaUnidade({ c, saldo }: { c: CartaoDaUnidade; saldo: numb
         <Caixa rotulo="Vagas" valor={c.emAndamento} />
         <Caixa rotulo="A pedir" valor={sem ? '—' : c.disponiveis} />
       </div>
+      {sem && <p className="rounded-card bg-sunken px-3 py-2 text-xs text-ink-900">Esta unidade ainda não tem quadro ideal: abaixo está só quem trabalha nela hoje, por função. A administração define o quadro em <b>Definir quadro ideal</b>.</p>}
       {!sem && c.aPedir > c.disponiveis && (
         <p className="rounded-card bg-warning-bg px-3 py-2 text-xs text-ink-900">Faltam <b>{c.aPedir}</b> pessoa(s) por pedir, mas o limite da rede só tem <b>{saldo}</b> vaga(s) disponível(is).</p>
       )}
       {c.codigosEmAndamento.length > 0 && (
         <p className="text-xs text-ink-700"><Briefcase className="mr-1 inline h-3.5 w-3.5 text-ink-400" />Vagas em andamento: <Link href="/modulos/vagas" className="font-semibold text-brand">{c.codigosEmAndamento.join(' · ')}</Link>{c.vagasSemFuncao > 0 && ` · ${c.vagasSemFuncao} com cargo fora das funções do quadro`}</p>
       )}
+      {aloca && <p className="flex items-start gap-2 rounded-card border border-line bg-surface px-3 py-2 text-xs text-ink-700" data-testid="dica-de-alocacao"><Hand className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden /><span>A função da carteira não é a função real? Toque em <b className="text-ink-900">Alocar</b> ao lado da pessoa e escolha onde ela conta. O cargo no RH não muda.</span></p>}
+      {erro && <p className="text-xs font-semibold text-danger" role="alert">{erro}</p>}
 
       <div data-testid="detalhe-por-funcao">
-        <h3 className="mb-2 sgo-type-13 font-bold text-ink-900">Por função</h3>
+        <h3 className="mb-2 text-sm font-bold text-ink-900">Por função</h3>
         {c.funcoes.length === 0 ? <p className="text-xs text-ink-500">Nenhum colaborador ativo nas funções do quadro.</p> : (
           <ul className="space-y-2">
-            {c.funcoes.map((l) => {
-              const tom = l.ideal === 0 ? 'text-ink-500' : l.diferenca < 0 ? 'text-danger' : l.diferenca > 0 ? 'text-warning' : 'text-success';
-              return (
-                <li key={l.funcao} className="rounded-card border border-line bg-surface" data-testid="linha-da-funcao" data-funcao={l.funcao}>
-                  <details>
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 outline-none focus-visible:shadow-sgo-focus">
-                      <span className="min-w-[7rem] flex-1 text-sm font-semibold text-ink-900">{l.label}</span>
-                      <span className="text-xs tabular-nums text-ink-700"><b className="text-ink-900">{l.atual}</b> / {l.ideal || '—'}</span>
-                      <span className={`w-8 text-right text-xs font-bold tabular-nums ${tom}`}>{l.ideal ? comSinal(l.diferenca) : '—'}</span>
-                      {l.emAndamento > 0 && <span className="sgo-tag sgo-tag--blue">{l.emAndamento} em andamento</span>}
-                      {l.aPedir > 0 && <span className="sgo-tag sgo-tag--red">faltam {l.aPedir}</span>}
-                    </summary>
-                    <div className="border-t border-line px-3 py-2">
-                      {l.pessoas.length === 0 ? <p className="text-xs text-ink-500">Ninguém ativo nesta função.</p> : (
-                        <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                          {l.pessoas.map((p) => (
-                            <li key={p.id} className="min-w-0 text-xs">
-                              <Link href={`/modulos/pessoas/colaborador/${p.id}`} className="font-semibold text-ink-900 hover:text-brand">{p.nome}</Link>
-                              <span className="block text-xs text-ink-500">{p.cargo}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </details>
-                </li>
-              );
-            })}
+            {c.funcoes.map((l) => <LinhaFuncao key={l.funcao} l={l} aloca={aloca} ocupado={ocupado} />)}
           </ul>
         )}
       </div>
 
+      {c.lideranca.length > 0 && (
+        <details className="rounded-card border border-line bg-surface" data-testid="lideranca-da-unidade" open>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-3 outline-none focus-visible:shadow-sgo-focus">
+            <span className="flex-1 text-sm font-semibold text-ink-900">Liderança <span className="font-normal text-ink-500">· gerentes e encarregados</span></span>
+            <span className="sgo-tag sgo-tag--violet">{c.lideranca.length} · não entram no total</span>
+          </summary>
+          <div className="border-t border-line px-3 py-2">
+            <p className="mb-2 text-xs text-ink-500">O quadro desta unidade não prevê Liderança, então eles não somam no ideal × atual. Quem na prática faz outra função pode ser alocado nela; para a liderança contar, a administração informa o ideal de Liderança no quadro.</p>
+            <Pessoas pessoas={c.lideranca} aloca={aloca} ocupado={ocupado} naFuncao="LIDERANCA" />
+          </div>
+        </details>
+      )}
+
       {c.foraDoQuadro.length > 0 && (
         <details className="rounded-card border border-line bg-surface" data-testid="fora-do-quadro">
-          <summary className="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-ink-900 outline-none focus-visible:shadow-sgo-focus">
-            Fora do quadro <span className="font-normal text-ink-500">· {c.foraDoQuadro.length} ativo(s) que não entram na conta</span>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-3 outline-none focus-visible:shadow-sgo-focus">
+            <span className="flex-1 text-sm font-semibold text-ink-900">Fora do quadro <span className="font-normal text-ink-500">· cargo sem função do quadro</span></span>
+            <span className="sgo-tag sgo-tag--gray">{c.foraDoQuadro.length} · não entram na conta</span>
           </summary>
-          <ul className="grid gap-x-4 gap-y-1 border-t border-line px-3 py-2 sm:grid-cols-2">
-            {c.foraDoQuadro.map((p) => <li key={p.id} className="text-xs"><span className="font-semibold text-ink-900">{p.nome}</span><span className="block text-xs text-ink-500">{p.cargo}</span></li>)}
-          </ul>
+          <div className="border-t border-line px-3 py-2"><Pessoas pessoas={c.foraDoQuadro} aloca={aloca} ocupado={ocupado} naFuncao={null} /></div>
         </details>
       )}
     </div>
+  );
+}
+
+type Aloca = ((collaboratorId: string, funcao: Alocacao | null) => void) | null;
+
+function LinhaFuncao({ l, aloca, ocupado }: { l: LinhaDaFuncao; aloca: Aloca; ocupado: boolean }) {
+  const tom = l.ideal === 0 ? 'text-ink-500' : l.diferenca < 0 ? 'text-danger' : l.diferenca > 0 ? 'text-warning' : 'text-success';
+  const barra = l.ideal === 0 ? 'bg-line-strong' : l.diferenca < 0 ? 'bg-danger' : l.diferenca > 0 ? 'bg-warning' : 'bg-success';
+  const largura = l.ideal > 0 ? Math.min(100, (l.atual / l.ideal) * 100) : l.atual > 0 ? 100 : 0;
+  return (
+    <li className="rounded-card border border-line bg-surface" data-testid="linha-da-funcao" data-funcao={l.funcao}>
+      <details>
+        <summary className="cursor-pointer list-none px-3 py-3 outline-none focus-visible:shadow-sgo-focus">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-[7rem] flex-1 text-sm font-semibold text-ink-900">{l.label}</span>
+            <span className="text-xs tabular-nums text-ink-700"><b className="text-sm text-ink-900">{l.atual}</b> / {l.ideal || '—'}</span>
+            <span className={`w-8 text-right text-xs font-bold tabular-nums ${tom}`}>{l.ideal ? comSinal(l.diferenca) : '—'}</span>
+          </span>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-pill bg-sunken" aria-hidden="true"><span className={`block h-full rounded-pill ${barra}`} style={{ width: `${largura}%` }} /></span>
+          {(l.emAndamento > 0 || l.aPedir > 0) && (
+            <span className="mt-2 flex flex-wrap gap-1">
+              {l.emAndamento > 0 && <span className="sgo-tag sgo-tag--blue">{l.emAndamento} em andamento</span>}
+              {l.aPedir > 0 && <span className="sgo-tag sgo-tag--red">faltam {l.aPedir}</span>}
+            </span>
+          )}
+        </summary>
+        <div className="border-t border-line px-3 py-2">
+          {l.pessoas.length === 0 ? <p className="text-xs text-ink-500">Ninguém ativo nesta função.</p> : <Pessoas pessoas={l.pessoas} aloca={aloca} ocupado={ocupado} naFuncao={l.funcao} />}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function Pessoas({ pessoas, aloca, ocupado, naFuncao }: { pessoas: PessoaDoQuadro[]; aloca: Aloca; ocupado: boolean; naFuncao: Funcao | null }) {
+  return (
+    <ul className="divide-y divide-line">
+      {pessoas.map((p) => <Pessoa key={p.id} p={p} aloca={aloca} ocupado={ocupado} naFuncao={naFuncao} />)}
+    </ul>
+  );
+}
+
+/** Uma pessoa: quem é, o cargo do RH, se foi alocada à mão — e o controle de alocar. */
+function Pessoa({ p, aloca, ocupado, naFuncao }: { p: PessoaDoQuadro; aloca: Aloca; ocupado: boolean; naFuncao: Funcao | null }) {
+  const [escolhendo, setEscolhendo] = useState(false);
+  const atual = p.alocadaEm ?? SEGUIR_O_CARGO;
+  const opcoes = [
+    { value: SEGUIR_O_CARGO, label: 'Seguir o cargo do RH', hint: p.peloCargo ? `conta em ${rotuloDaFuncao(p.peloCargo)}` : 'cargo fora das funções do quadro' },
+    ...FUNCOES.map((f) => ({ value: f.key as string, label: f.label, hint: f.cargos })),
+    { value: 'FORA', label: 'Fora do quadro', hint: 'não entra na conta desta unidade' },
+  ];
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2" data-testid="pessoa-do-quadro" data-alocada={p.alocadaEm ?? undefined}>
+      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint sgo-type-11 font-semibold text-brand">{iniciais(p.nome)}</span>
+      <span className="min-w-[9rem] flex-1">
+        <Link href={`/modulos/pessoas/colaborador/${p.id}`} className="block break-words text-xs font-semibold text-ink-900 hover:text-brand">{p.nome}</Link>
+        <span className="block break-words text-xs text-ink-500">{p.cargo}</span>
+        {p.alocadaEm && (
+          <span className="mt-1 inline-flex items-center gap-1 sgo-tag sgo-tag--violet" data-testid="alocada-a-mao">
+            <Hand className="h-3 w-3" aria-hidden /> alocada em {rotuloDaAlocacao(p.alocadaEm)}{naFuncao !== p.peloCargo && p.peloCargo ? ` · pelo cargo seria ${rotuloDaFuncao(p.peloCargo)}` : ''}
+          </span>
+        )}
+      </span>
+      {aloca && (escolhendo ? (
+        <span className="w-full sm:w-64">
+          <Select
+            aria-label={`Função de ${p.nome} no quadro`} options={opcoes} value={atual} size="sm" defaultOpen disabled={ocupado}
+            onClose={() => setEscolhendo(false)}
+            onValueChange={(v) => { setEscolhendo(false); if (v !== atual) aloca(p.id, v === SEGUIR_O_CARGO ? null : (v as Alocacao)); }}
+          />
+        </span>
+      ) : (
+        <button type="button" className="sgo-btn sgo-btn--sm" disabled={ocupado} onClick={() => setEscolhendo(true)} data-testid="alocar-pessoa"><Shuffle className="h-3.5 w-3.5" aria-hidden /> Alocar</button>
+      ))}
+    </li>
   );
 }
 

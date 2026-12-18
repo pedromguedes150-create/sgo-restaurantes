@@ -9,6 +9,12 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.255.0 — 2026-12-18 (Quadro Ideal: alocar pela função real, liderança à parte e visual novo)
+- **Alocar à mão**: no detalhe da unidade, cada pessoa tem o botão "Alocar". Quem na carteira é encarregado mas trabalha em outra função passa a contar na função escolhida (ou sai da conta, ou volta a seguir o cargo do RH). Vale por unidade, não muda o cargo no RH e fica na Auditoria. Alocam: Supervisão, Coordenação e administração.
+- **Gerentes e encarregados** ganharam um bloco próprio ("Liderança"), separado de "Fora do quadro". Só entram no total quando o quadro da unidade prevê Liderança ou quando são alocados em uma função.
+- **Visual novo**, no computador e no celular: indicadores da rede em cartões, cartão da unidade com barra de ocupação e as funções onde falta ou sobra gente, detalhe com barra por função e as pessoas com iniciais. Unidade sem quadro mostra quantos ativos tem, em vez de traços.
+- Com nenhuma unidade parametrizada, a tela abre pelo convite "Comece definindo o quadro ideal".
+
 ## v1.254.1 — 2026-12-17 (Candidatos: visual novo, no computador e no celular)
 - **Lista**: indicadores no topo (em andamento, é com você, com o RH, perto de contratar), busca por nome/cargo/unidade e filtros por etapa que rolam de lado no celular.
 - **Cartões** com iniciais, faixa lateral, etapa, vaga e barra de progresso ("4 de 8 etapas concluídas"). Os que dependem do gerente ficam num bloco próprio, "É com você", acima dos que estão com o RH.

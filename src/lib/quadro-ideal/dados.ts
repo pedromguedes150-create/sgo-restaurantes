@@ -16,8 +16,9 @@ import { shortUnitName } from '@/lib/unit-name';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
 import { codigoDaVaga } from '@/lib/vagas/regras';
 import type { SessionUser } from '@/lib/auth/session';
+import { canAccessUnit } from '@/lib/scope/unit-scope';
 import {
-  controleDoLimite, lerConfig, montarQuadro, normalizarQuadro, totalDoQuadro, unidadeDaBase, validarLimite,
+  controleDoLimite, ehAlocacao, funcaoDoCargo, lerConfig, rotuloDaAlocacao, montarQuadro, normalizarQuadro, totalDoQuadro, unidadeDaBase, validarLimite,
   type ConfigDoQuadro, type PosicaoEntrada, type QuadroDaUnidade, type TelaDoQuadro,
 } from './regras';
 
@@ -25,6 +26,13 @@ const KEY = 'QUADRO_IDEAL';
 const EM_ANDAMENTO = ['PENDENTE_APROVACAO', 'DEVOLVIDA', 'APROVADA'];
 
 export const podeAlterarQuadro = (user: Pick<SessionUser, 'role'>) => user.role === 'ADMIN' || user.role === 'CEO';
+
+/**
+ * Quem ALOCA uma pessoa numa função diferente da do cargo (v1.255.0): quem
+ * conhece a operação e não é a própria unidade pedindo vaga — Supervisão,
+ * Coordenação e a administração. O gerente vê a alocação, não a altera.
+ */
+export const podeAlocarNoQuadro = (user: Pick<SessionUser, 'role'>) => ['ADMIN', 'CEO', 'SUPERVISOR', 'COORDINATOR'].includes(user.role);
 
 export async function getConfigDoQuadro(): Promise<ConfigDoQuadro> {
   const s = await prisma.appSetting.findUnique({ where: { key: KEY } });
@@ -95,10 +103,34 @@ export async function getQuadroIdeal(user: SessionUser): Promise<TelaDoQuadro> {
   const quadros: Record<string, QuadroDaUnidade> = {};
   for (const u of unidades) quadros[u.id] = cfg.unidades[u.id] ?? {};
 
-  return { ...quadro, limite, podeAlterar: podeAlterarQuadro(user), daBase, quadros };
+  return { ...quadro, limite, podeAlterar: podeAlterarQuadro(user), podeAlocar: podeAlocarNoQuadro(user), daBase, quadros };
 }
 
 type Resultado = { ok: true; alteradas?: number } | { ok: false; reason: 'FORBIDDEN' | 'NOT_FOUND' | 'INVALID'; message?: string };
+
+/**
+ * Aloca UMA pessoa numa função do quadro NESTA unidade — ou a tira da conta
+ * ('FORA'), ou devolve ao cargo do RH (`null`). Não muda o cargo no cadastro
+ * nem avisa o RH: é só onde ela CONTA no quadro. Alocar igual ao cargo apaga a
+ * alocação (não há o que lembrar).
+ */
+export async function alocarNoQuadro(user: SessionUser, unitId: string, collaboratorId: string, funcao: unknown): Promise<Resultado> {
+  if (!podeAlocarNoQuadro(user) || !canAccessUnit(user, unitId)) return { ok: false, reason: 'FORBIDDEN' };
+  if (funcao !== null && !ehAlocacao(funcao)) return { ok: false, reason: 'INVALID', message: 'Função desconhecida.' };
+  const c = await prisma.collaborator.findFirst({ where: { id: collaboratorId, active: true, units: { some: { unitId } } }, select: { id: true, name: true, jobTitle: true } });
+  if (!c) return { ok: false, reason: 'NOT_FOUND' };
+
+  const cfg = await getConfigDoQuadro();
+  const daUnidade = { ...(cfg.alocacoes[unitId] ?? {}) };
+  const antes = daUnidade[c.id] ?? null;
+  const peloCargo = funcaoDoCargo(c.jobTitle);
+  const depois = funcao === null || funcao === peloCargo ? null : funcao;
+  if (depois) daUnidade[c.id] = depois; else delete daUnidade[c.id];
+  if (Object.keys(daUnidade).length > 0) cfg.alocacoes[unitId] = daUnidade; else delete cfg.alocacoes[unitId];
+  await gravar(cfg);
+  await audit({ userId: user.id, unitId, action: 'QUADRO_IDEAL_ALOCACAO', module: 'PEOPLE', entity: 'Collaborator', entityId: c.id, metadata: { colaborador: c.name, cargo: c.jobTitle, antes: antes ? rotuloDaAlocacao(antes) : 'cargo do RH', depois: depois ? rotuloDaAlocacao(depois) : 'cargo do RH' } });
+  return { ok: true };
+}
 
 /** Grava o quadro ideal de UMA unidade (substitui o anterior; tudo zerado = unidade sem parâmetro). */
 export async function salvarQuadroDaUnidade(user: SessionUser, unitId: string, quadro: unknown): Promise<Resultado> {
