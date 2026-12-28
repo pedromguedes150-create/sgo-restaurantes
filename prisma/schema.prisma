@@ -3648,6 +3648,10 @@ enum OffMode {
   FIXED_WEEKLY // dia fixo toda semana, sem variacao
   FIXED_PLUS_SUNDAY // dia fixo, com domingo entrando a cada N semanas
   CYCLE_ONLY // sem dia fixo: anda conforme o ciclo, a partir da ancora
+  /// 5x2 da rede (dez/2026): o DOMINGO de folga segue um rodizio (todo, um sim
+  /// um nao, ou trabalha 2 e folga o 3o) e os demais dias de folga de cada
+  /// semana do rodizio sao escolhidos pelo gerente (`rotationMask`).
+  FIXED_PLUS_SUNDAY_ROTATION
 }
 
 /// TIPO DE ESCALA — cadastro do Admin, no lugar de uma lista fixa no codigo.
@@ -3710,6 +3714,13 @@ model EmployeeSchedule {
   /// continua sendo folga na semana do domingo. O modelo anterior MOVIA a
   /// folga da quinta para o domingo, e por isso a quinta sumia da grade.
   sundayOfMonth    Int?
+  /// Rodizio de domingo (FIXED_PLUS_SUNDAY_ROTATION): UM domingo de folga de
+  /// referencia. Os demais saem dele, de `sundayEveryWeeks` em
+  /// `sundayEveryWeeks` semanas (2 = um sim, um nao; 3 = trabalha 2, folga o 3o).
+  sundayRefDate    DateTime?
+  /// As semanas do rodizio, de domingo a sabado, em T/F e separadas por '|'.
+  /// A primeira e a do domingo de folga. Ex.: "FTTFTTT|TTTFTTF".
+  rotationMask     String?
   shiftId          String?
   customMask       String? // p/ CUSTOM: ciclo em T/F, ex "TTTTTFF"
   /// Horarios DESTE colaborador. Vazio herda do tipo de escala.

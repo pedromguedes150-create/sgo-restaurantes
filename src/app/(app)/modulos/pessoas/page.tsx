@@ -148,13 +148,14 @@ export default async function PessoasModulePage({ searchParams }: { searchParams
         turnos={turnos}
         configs={Object.fromEntries([...configPorColab].map(([id, c]) => [id, {
               tipo: c.template?.name ?? null,
-              folga: resumoDaFolga(c.offMode, c.weeklyOffDay, c.sundayOfMonth),
+              folga: resumoDaFolga(c.offMode, c.weeklyOffDay, c.sundayOfMonth, { sundayRefDate: c.sundayRefDate, rotationMask: c.rotationMask }),
               /* Pelo dia GRAVADO (meia-noite UTC), não pelo fuso do servidor: senão 01/11 aparecia como 31/10. */
               desde: iso(c.startDate).split('-').reverse().join('/'),
               horario: c.startTime && c.endTime ? `${c.startTime}–${c.endTime}` : null,
               atual: {
                 templateId: c.templateId, offMode: c.offMode, weeklyOffDay: c.weeklyOffDay,
                 sundayOfMonth: c.sundayOfMonth, shiftId: c.shiftId,
+                sundayRefDate: c.sundayRefDate ? iso(c.sundayRefDate) : null, rotationMask: c.rotationMask,
                 startTime: c.startTime, breakTime: c.breakTime, endTime: c.endTime,
                 /* O início do ciclo e a vigência também voltam para a folha:
                    sem eles, reabrir a escala de quem é 12x36 mostrava "Início

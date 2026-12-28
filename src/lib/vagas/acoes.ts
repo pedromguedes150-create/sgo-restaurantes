@@ -212,7 +212,7 @@ export async function editarVaga(user: SessionUser, id: string, bruto: unknown, 
   if (!p.ok) return p.erro;
   const d = normalizarVaga(bruto);
   d.unitId = p.v.unitId;
-  const erros = validarVaga(d, { dataMinima: dataMinimaDaEdicao(diaBR(new Date()), p.v.inicioDesejado) });
+  const erros = validarVaga(d, { dataMinima: dataMinimaDaEdicao(diaBR(new Date()), p.v.inicioDesejado), escalasQueJaTinha: p.v.posicoes.map((x) => x.escala) });
   if (erros.length) return nega(400, erros[0].mensagem, erros);
   d.pessoas = await conferirPessoas(d.unitId, d.pessoas);
   const antes = { prioridade: p.v.prioridade, pessoas: p.v.posicoes.map((x): PessoaDaVaga => ({ cargo: x.cargo, motivo: x.motivo, substituiNome: x.substituiNome, substituiColaboradorId: x.substituiColaboradorId, escala: x.escala, horario: x.horario, inicioDesejado: x.inicioDesejado, requisitos: x.requisitos, observacao: x.observacao })) };
@@ -304,6 +304,8 @@ export async function avaliarCurriculo(user: SessionUser, id: string, curriculoI
   const agora = new Date();
   const eu = await prisma.user.findUnique({ where: { id: user.id }, select: { email: true } });
   if (decisao.enviar) {
+    /* Vaga concluída ou cancelada: o currículo ainda vai ao RH, desde que a vaga tenha chegado lá alguma vez. */
+    if ((p.v.status === 'CONCLUIDA' || p.v.status === 'CANCELADA') && !p.v.rhChegouEm) return nega(409, 'Esta vaga nunca chegou ao RH: não há para onde enviar o currículo.');
     const r = await prisma.vagaCurriculo.updateMany({ where: { id: c.id, fluxo: 'AGUARDANDO_SUPERVISOR' }, data: { fluxo: 'ENVIADO_RH', decididoPorNome: user.name, decididoPorEmail: eu?.email ?? null, decididoEm: agora, observacaoEnvio: String(decisao.observacao ?? '').trim().slice(0, 500) || null, rhEnvioSituacao: 'NA_FILA', rhEnvioTentativas: 0, rhEnvioProximaEm: agora } });
     if (r.count === 0) return nega(409, 'Este currículo já foi avaliado.');
     await evento(prisma, id, 'CURRICULO_ENVIADO', `Currículo enviado ao RH pelo supervisor: ${c.nomeArquivo}.`, user);

@@ -165,3 +165,37 @@ describe('Encerrar a escala', () => {
     expect(hist.every((v) => v.endDate !== null)).toBe(true);
   });
 });
+
+describe('5x2 com domingo em rodízio (v1.257.0)', () => {
+  let tipo5x2 = '';
+  const base = () => ({ collaboratorId: colabId, unitId, templateId: tipo5x2, startDate: '2027-03-01', offMode: 'FIXED_PLUS_SUNDAY_ROTATION' as const });
+
+  it('grava as semanas que o gerente marcou e o primeiro domingo de folga', async () => {
+    tipo5x2 = (await prisma.scheduleTemplate.create({ data: { name: `5x2 ${sfx}`, workDays: 5, offDays: 2 } })).id;
+    const r = await salvarEscalaDoColaborador(mgr(), { ...base(), rotationMask: 'FTTFTTT|TTTFTTF', sundayRefDate: '2027-03-07' });
+    expect(r.ok).toBe(true);
+    const v = await prisma.employeeSchedule.findFirst({ where: { collaboratorId: colabId, unitId, endDate: null }, orderBy: { startDate: 'desc' } });
+    expect(v?.offMode).toBe('FIXED_PLUS_SUNDAY_ROTATION');
+    expect(v?.rotationMask).toBe('FTTFTTT|TTTFTTF');
+    expect(v?.sundayEveryWeeks).toBe(2);
+    expect(v?.sundayRefDate?.toISOString().slice(0, 10)).toBe('2027-03-07');
+  });
+
+  it('semana com folga faltando é recusada, dizendo qual', async () => {
+    const r = await salvarEscalaDoColaborador(mgr(), { ...base(), rotationMask: 'FTTFTTT|TTTFTTT', sundayRefDate: '2027-03-07' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/Falta marcar 1 folga/);
+  });
+
+  it('sem o primeiro domingo de folga (ou com um dia que não é domingo) não grava', async () => {
+    const semData = await salvarEscalaDoColaborador(mgr(), { ...base(), rotationMask: 'FTTFTTT|TTTFTTF' });
+    const segunda = await salvarEscalaDoColaborador(mgr(), { ...base(), rotationMask: 'FTTFTTT|TTTFTTF', sundayRefDate: '2027-03-08' });
+    expect(semData.ok).toBe(false);
+    expect(segunda.ok).toBe(false);
+  });
+
+  it('o rodízio só vale no 5x2', async () => {
+    const r = await salvarEscalaDoColaborador(mgr(), { ...base(), templateId: tipo6x1, rotationMask: 'FTTFTTT|TTTFTTF', sundayRefDate: '2027-03-07' });
+    expect(r.ok).toBe(false);
+  });
+});

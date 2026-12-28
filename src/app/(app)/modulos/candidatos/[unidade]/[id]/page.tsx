@@ -13,18 +13,18 @@ import { shortUnitName } from '@/lib/unit-name';
 export const dynamic = 'force-dynamic';
 
 /**
- * O DETALHE do candidato. `?unidade=` é o id da unidade no SGO e é conferido
+ * O DETALHE do candidato. A unidade vai no CAMINHO (v1.256.0, nunca em `?x=`): é o id da unidade no SGO, conferido
  * contra o alcance do usuário; candidato de outra unidade = 404 (o RH só
  * entrega o que é do CNPJ que o SERVIDOR mandou).
  */
-export default async function CandidatoPage({ params, searchParams }: { params: { id: string }; searchParams: { unidade?: string } }) {
+export default async function CandidatoPage({ params }: { params: { unidade: string; id: string } }) {
   const user = (await getSessionUser())!;
   const perm = await permissoesDeCandidatos(user);
   if (!perm.ver) notFound();
-  const r = await getCandidato(user, searchParams.unidade ?? '', decodeURIComponent(params.id));
+  const r = await getCandidato(user, params.unidade, decodeURIComponent(params.id));
   if (!r.ok && r.erro.status === 404) notFound();
 
-  const voltar = <Link href="/modulos/candidatos" className="inline-flex items-center gap-1 text-sm font-semibold text-brand"><ArrowLeft className="h-4 w-4" /> Candidatos</Link>;
+  const voltar = <Link href="/modulos/candidatos" className="inline-flex items-center gap-1 text-sm font-semibold text-brand"><ArrowLeft className="h-4 w-4" /> Vagas e Candidatos</Link>;
   if (!r.ok) {
     return (
       <div className="space-y-4">
@@ -46,10 +46,11 @@ export default async function CandidatoPage({ params, searchParams }: { params: 
         <div className="flex flex-wrap items-center gap-3">
           <Iniciais texto={iniciaisDoNome(c.nome)} destaque={c.precisaDoGerente} grande />
           <div className="min-w-[10rem] flex-1">
-            <p className="sgo-type-11 font-semibold text-ink-500">Etapa atual</p>
+            <p className="sgo-type-11 font-semibold text-ink-500">{c.etapa ? 'Etapa atual' : 'Situação'}</p>
             <p className="break-words sgo-type-17 font-bold leading-tight text-ink-900">{c.etapa || c.situacao || '—'}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {c.precisaDoGerente ? <StatusBadge tone="brand">É com você</StatusBadge> : <StatusBadge tone="neutral">Com o RH</StatusBadge>}
+              {c.reprovado && c.etapa && <StatusBadge tone="danger">Reprovado</StatusBadge>}
               {c.vaga?.codigoSgo && <span className="text-xs text-ink-500">Vaga <b className="text-ink-900">{c.vaga.codigoSgo}</b></span>}
             </div>
           </div>

@@ -1,4 +1,5 @@
 import type { CurriculoDTO, VagaDTO } from '@/lib/vagas/tipos';
+import { MOTIVO_AGUARDANDO_RH } from '@/lib/vagas/contrato-rh';
 
 /**
  * A SITUAÇÃO DE CADA CURRÍCULO (v1.227.0) — PURA. É o retorno ao gerente: o
@@ -67,6 +68,8 @@ export function seloDoCurriculo(c: CurriculoDTO, vaga: Pick<VagaDTO, 'status' | 
   if (c.fluxo === 'ENVIADO_RH') {
     if (c.rhEnvioSituacao === 'ENVIADO') return { ...base, rotulo: 'Entregue ao RH', frase: 'O RH recebeu o arquivo; aguardando a análise.', tom: 'info' };
     if (c.rhEnvioSituacao === 'ERRO') return { ...base, rotulo: 'Não chegou ao RH', frase: c.rhEnvioMotivo ?? 'O RH recusou o envio.', tom: 'danger' };
+    /* v1.256.0 — o RH ainda não recebe currículo avulso: não é erro, é espera (o SGO testa de hora em hora). */
+    if (c.rhEnvioMotivo === MOTIVO_AGUARDANDO_RH) return { ...base, rotulo: 'Aguardando o RH liberar', frase: 'O RH ainda não recebe currículo enviado depois da vaga. Fica guardado e vai sozinho quando o RH liberar.', tom: 'warning' };
     return { ...base, rotulo: 'Indo para o RH', frase: 'Na fila de envio ao RH.', tom: 'neutral' };
   }
   /* Foi junto com a vaga. */

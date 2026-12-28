@@ -9,6 +9,26 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.257.0 — 2026-12-28
+
+### Escala do colaborador: 5x2 com domingo em rodízio
+- A janela "Mudar horário / escala" oferece só **5x2** e **12x36**.
+- No 5x2 o gerente responde três coisas: como é o domingo de folga (um sim, um não · trabalha 2, folga o 3º · folga todo domingo), qual é o primeiro domingo de folga, e toca nos dias de folga de cada semana do rodízio — duas por semana, com a semana começando no domingo.
+- Um calendário de seis semanas mostra as folgas antes de salvar (também no 12x36).
+- A grade de Escala, a lista de Pessoas e o texto do termo de mudança de horário leem a mesma regra.
+- Migração aditiva: um valor de enum e duas colunas opcionais em `employee_schedules`.
+
+## v1.256.0 — 2026-12-20 (Vagas e Candidatos num lugar só — primeira entrega da versão 2 do padrão do RH)
+- **Um item no menu**: Pessoas → **Vagas e Candidatos**, com três abas (Vagas · Candidatos · Painel). Candidatos deixou de ser item solto; as permissões de cada aba continuam separadas.
+- **A escala 6x1 saiu** do pedido de vaga (o grupo migrou para a 5x2). O servidor recusa também quando digitada em "Outra". Vaga antiga com 6x1 continua aparecendo como foi pedida.
+- **Currículo que o RH ainda não recebe**: quando o RH responde que só aceita "criar ou cancelar", o currículo enviado depois da vaga (e a alteração do supervisor) deixa de virar erro. Fica guardado com o selo "Aguardando o RH liberar" e o SGO testa de hora em hora, sem aviso e sem gastar tentativa.
+- **Currículo em vaga concluída ou cancelada** ainda pode ser enviado ao RH pelo supervisor (banco de talentos do RH), desde que a vaga tenha chegado ao RH alguma vez.
+- **Candidato em passos**: um cartão por etapa, aberto no passo em que o candidato está; a ficha abre numa janela; o botão diz para onde vai ("Enviar para Exames").
+- **Aprovar e Recusar só na Entrevista Técnica**, na tela e no servidor.
+- **Reprovado**: aparece só o selo "Reprovado". O SGO não mostra em qual etapa foi, nem o motivo que cita a etapa.
+- O endereço do candidato leva a unidade no caminho, e a assinatura viaja sem o prefixo da imagem (o servidor remonta).
+- Ficam para as próximas entregas: vaga conferida contra o quadro, confirmação a cada 30 dias e a vaga acompanhando o candidato.
+
 ## v1.255.1 — 2026-12-18 (Minha Meta: checklists, desperdício, comandas e cofre seguem a nota da unidade)
 - Na nota individual do gerente, **Checklists, Desperdício, Comandas e Cofre voltam a ser os da unidade**, iguais para todos os gerentes dela. Saem a conta "só nos seus dias de plantão" e a redução por "fez menos de 25% da sua parte".
 - Motivo: a conferência de comandas é feita pelo login do caixa e, nos outros três, cada dia é uma pessoa que faz — o que a unidade fez conta para todos.

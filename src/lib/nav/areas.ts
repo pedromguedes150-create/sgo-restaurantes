@@ -72,7 +72,7 @@ export const AREAS: AreaDoMenu[] = [
       { titulo: 'Equipe', keys: ['PEOPLE', 'PEOPLE_MAP', 'PEOPLE_EVALUATION', 'PEOPLE_PROBATION', 'PEOPLE_ROLE_CHANGES'] },
       { titulo: 'Escala e folgas', keys: ['SCHEDULE', 'MANAGER_SCHEDULE', 'MANAGER_SCHEDULE_OWN', 'MANAGER_SCHEDULE_TODAY', 'SCHEDULE_OFF', 'SCHEDULE_SWAPS', 'LEAVES_TEAM'] },
       { titulo: 'Pagamentos', keys: ['PAYMENTS', 'HORA_EXTRA', 'PAYMENTS_REEMBOLSOS', 'PAYMENTS_CONSOLIDATION', 'PEOPLE_PAYOUTS', 'COMMISSION'] },
-      { titulo: 'Afastamentos e RH', keys: ['CERTIFICATES', 'VAGAS', 'CANDIDATOS', 'QUADRO_IDEAL', 'TERMINATIONS', 'RH_DEMANDS'] },
+      { titulo: 'Afastamentos e RH', keys: ['CERTIFICATES', 'VAGAS', 'QUADRO_IDEAL', 'TERMINATIONS', 'RH_DEMANDS'] },
     ],
   },
   {
@@ -127,7 +127,20 @@ export const FORA_DO_MENU: Record<string, string> = {
      precisar consultar um currículo antigo abre pelo endereço. */
   RESUMES: 'substituída pela Solicitação de Vagas; a tela antiga fica só pelo endereço /modulos/curriculos',
   CONFIG_RESUMES: 'cargos da Central de Currículos antiga; fica só pelo endereço /configuracoes/curriculos',
+  /* v1.256.0 — UM item no menu, "Vagas e Candidatos", com três abas (pedido do
+     RH, 17/12/2026). Candidatos segue com a sua linha na matriz e a sua guarda
+     de rota; só deixou de ser item solto. */
+  CANDIDATOS: 'aba de "Vagas e Candidatos" (o item do menu é o de Vagas)',
 };
+
+/** O nome do item no MENU quando ele não é o nome da linha na matriz de perfis. */
+export const ROTULO_NO_MENU: Record<string, string> = { VAGAS: 'Vagas e Candidatos' };
+
+/**
+ * Item que abre por outra porta quando o perfil não vê a tela principal: quem
+ * só tem Candidatos enxerga "Vagas e Candidatos" e cai direto na aba dele.
+ */
+export const PORTA_ALTERNATIVA: Record<string, string> = { VAGAS: 'CANDIDATOS' };
 
 /** Toda chave que o menu conhece — usada pelo teste e pela busca. */
 export const KEYS_NO_MENU = new Set(AREAS.flatMap((a) => a.colunas.flatMap((c) => c.keys)));

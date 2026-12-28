@@ -226,6 +226,8 @@ export async function getScheduleGrid(unitId: string, year: number, month: numbe
             offMode: v.offMode,
             sundayEveryWeeks: v.sundayEveryWeeks,
             sundayOfMonth: v.sundayOfMonth,
+            sundayRefDate: v.sundayRefDate,
+            rotationMask: v.rotationMask,
           }, date)
         : plannedStatus(v, date);
       const deFerias = feriasMap.has(`${c.id}|${d}`);

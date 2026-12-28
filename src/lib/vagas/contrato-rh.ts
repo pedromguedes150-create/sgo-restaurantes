@@ -105,6 +105,21 @@ export function classificarResposta(status: number, corpo: unknown): Classificac
   return { situacao: 'FALHA', motivo: resumo };
 }
 
+/**
+ * v1.256.0 — o RH que AINDA NÃO RECEBE a ação (17/12/2026: só tinha `criar` e
+ * `cancelar` e respondia 400/422 "acao deve ser criar ou cancelar"). Em
+ * `curriculo` e `atualizar` isso NÃO é erro do envio: fica na fila, sem gastar
+ * tentativa, e o SGO testa um por hora até o RH liberar.
+ */
+export const MOTIVO_AGUARDANDO_RH = 'Aguardando o RH liberar';
+export const ESPERA_ATE_O_RH_LIBERAR_MS = 60 * 60_000;
+export function rhAindaNaoRecebe(acao: string, status: number, corpo: unknown): boolean {
+  if (acao !== 'curriculo' && acao !== 'atualizar') return false;
+  if (status !== 400 && status !== 422) return false;
+  const t = texto(corpo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /acao\s+deve\s+ser/.test(t) || /criar\s+ou\s+cancelar/.test(t);
+}
+
 /** 5 min, 15 min, 1 h, 3 h e depois a cada 6 h. `tentativas` = quantas já falharam. */
 export function esperaAteAProxima(tentativas: number): number {
   const MIN = 60_000;

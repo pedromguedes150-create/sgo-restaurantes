@@ -8,8 +8,7 @@ import { rhSaidaBase, rhSaidaToken } from '@/lib/rh/saida/config';
 import { emLotes } from '@/lib/async/em-lotes';
 import {
   cnpjValido, lerDetalhe, lerErroDoRh, lerListas, lerResumo, limparValores, ordenarCandidatos, ROTA_DO_RH, soDigitos, validarAcao,
-  type CandidatoDetalhe, type CandidatoResumo, type ErroDoRh, type Opcao,
-} from '@/lib/candidatos/regras';
+  type CandidatoDetalhe, type CandidatoResumo, type ErroDoRh, type Opcao, esconderOndeParou } from '@/lib/candidatos/regras';
 
 /**
  * CANDIDATOS — a ponte com o GBF-RH (v1.254.0). Só servidor.
@@ -97,7 +96,8 @@ async function listarDaUnidade(u: UnidadeDoRh, encerrados: boolean, timeout?: nu
   if (!r.ok) return { ok: false, erro: r.erro.error };
   const bruto = (r.corpo as { candidatos?: unknown }).candidatos;
   const xs = (Array.isArray(bruto) ? bruto : []).map(lerResumo).filter((c): c is CandidatoResumo => c !== null);
-  return { ok: true, xs: xs.map((c) => ({ ...c, unitId: u.id, unitName: u.nome })) };
+  /* Encerrado reprovado: não se mostra onde ele parou. */
+  return { ok: true, xs: xs.map((c) => ({ ...(encerrados ? esconderOndeParou(c) : c), unitId: u.id, unitName: u.nome })) };
 }
 
 /** A lista de UMA unidade ou de todas as do alcance (em paralelo limitado). Falha de uma unidade não derruba as outras. */

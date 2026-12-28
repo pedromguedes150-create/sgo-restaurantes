@@ -3,15 +3,15 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/modulos/candidatos/c1',
+  usePathname: () => '/modulos/candidatos/u1/c1',
 }));
 
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { CandidatoClient } from '@/components/candidatos/candidato-client';
+import { CandidatoClient, CorpoDaFicha } from '@/components/candidatos/candidato-client';
 import { LinhaDeEtapas } from '@/components/candidatos/linha-de-etapas';
 import { ListaDeCandidatos } from '@/components/candidatos/lista-candidatos';
-import { lerDetalhe } from '@/lib/candidatos/regras';
+import { agruparCampos, campoVisivel, lerDetalhe, valorInicial } from '@/lib/candidatos/regras';
 import { readFileSync } from 'node:fs';
 
 /** A tela do candidato é desenhada com o que o RH manda — nenhum campo é fixo no código. */
@@ -32,29 +32,36 @@ const detalhe = (over: Record<string, unknown> = {}) => lerDetalhe({
 const html = (over: Record<string, unknown> = {}, podeEditar = true) =>
   renderToString(<CandidatoClient inicial={detalhe(over)} listas={{ setores: [{ valor: '2', rotulo: 'Salão' }] }} unidadeId="u1" podeEditar={podeEditar} />);
 
+/** A ficha abre numa JANELA (fechada ao renderizar): o miolo é testado direto. */
+const ficha = (over: Record<string, unknown> = {}) => {
+  const d = detalhe(over);
+  const valores = Object.fromEntries(d.campos.map((c) => [c.chave, valorInicial(c)]));
+  return renderToString(<CorpoDaFicha grupos={agruparCampos(d.campos.filter((c) => campoVisivel(c, valores)))} valores={valores} onChange={() => {}} erros={{}} listas={{ setores: [{ valor: '2', rotulo: 'Salão' }] }} desligado={false} />);
+};
+
 describe('Candidato — ficha montada pelos campos do RH', () => {
   it('agrupa por grupo e mostra campo novo do RH sem o SGO conhecer', () => {
-    const h = html();
+    const h = ficha();
     expect((h.match(/data-testid="grupo-da-ficha"/g) ?? []).length).toBe(4);
     expect(h).toContain('Campo que o RH criou ontem');
     expect(h).toContain('data-testid="campo-campo_do_futuro"');
   });
   it('campo oculto abre vazio com o aviso "já preenchido"', () => {
-    const h = html();
+    const h = ficha();
     expect(h).toContain('data-testid="ja-preenchido"');
     expect(h).toContain('Só digite se for corrigir');
   });
   it('campo faltando é marcado; o necessário para o exame é dito', () => {
-    const h = html();
+    const h = ficha();
     expect(h).toMatch(/data-testid="campo-pis" data-faltando="true"/);
     expect(h).toContain('Falta preencher.');
     expect(h).toContain('necessário para o exame');
   });
   it('mostrarSe: o campo dependente não aparece enquanto a condição não vale', () => {
-    expect(html()).not.toContain('data-testid="campo-conjuge"');
+    expect(ficha()).not.toContain('data-testid="campo-conjuge"');
   });
   it('opção de /listas aparece pelo rótulo', () => {
-    expect(html()).toContain('Salão');
+    expect(ficha()).toContain('Salão');
   });
 });
 
@@ -64,16 +71,21 @@ describe('Candidato — ações', () => {
     expect(h).toMatch(/data-testid="acao-avancar"[^>]*disabled/);
     expect(h).toContain('data-testid="falta-avancar"');
     expect(h).toContain('Comprovante de endereço');
-    expect(h).toMatch(/data-testid="acao-recusar"/);
-    expect(h).not.toMatch(/data-testid="acao-recusar"[^>]*disabled/);
+    /* Documentação não é a Entrevista Técnica: recusar não aparece, mesmo o RH mandando. */
+    expect(h).not.toMatch(/data-testid="acao-recusar"/);
+    const naEntrevista = html({ etapa: 'Entrevista Técnica', etapas: [{ nome: 'Documentação', situacao: 'concluida' }, { nome: 'Entrevista Técnica', situacao: 'atual' }] });
+    expect(naEntrevista).toMatch(/data-testid="acao-recusar"/);
+    expect(naEntrevista).not.toMatch(/data-testid="acao-recusar"[^>]*disabled/);
   });
   it('quem só consulta não vê ações nem o botão de salvar', () => {
     const h = html({}, false);
-    expect(h).not.toContain('data-testid="acoes-do-candidato"');
-    expect(h).not.toContain('data-testid="salvar-ficha"');
+    expect(h).not.toMatch(/data-testid="acao-/);
+    expect(h).toContain('Ver ficha');
   });
   it('etapa que é só do RH (podePreencher falso): ficha em leitura', () => {
-    expect(html({ podePreencher: false, acoes: [] })).not.toContain('data-testid="salvar-ficha"');
+    const h = html({ podePreencher: false, acoes: [] });
+    expect(h).toContain('Ver ficha');
+    expect(h).not.toContain('Preencher ficha');
   });
 });
 
@@ -92,7 +104,7 @@ describe('lista de candidatos (v1.254.1)', () => {
     expect(h).toContain('Atendente · Moreira');
     expect(h).toMatch(/Vaga <!-- -->VAGR-0007|Vaga VAGR-0007/);
     expect(h).toMatch(/1<!-- --> de <!-- -->2<!-- --> etapas concluídas|1 de 2 etapas concluídas/);
-    expect(h).toContain('href="/modulos/candidatos/1?unidade=u1"');
+    expect(h).toContain('href="/modulos/candidatos/u1/1"');
   });
   it('busca e filtros por etapa com contagem; em Encerrados não há bloco "é com você"', () => {
     const h = lista();
@@ -104,7 +116,7 @@ describe('lista de candidatos (v1.254.1)', () => {
 });
 
 it('ficha: cada grupo diz quantos campos faltam', () => {
-  const h = html();
+  const h = ficha();
   expect(h).toContain('data-testid="grupo-faltando"');
   expect(h).toContain('completo');
 });
@@ -117,7 +129,7 @@ it('linha de etapas: compacta no cartão, com nome e data no detalhe', () => {
 
 describe('fonte — o que o contrato proíbe', () => {
   const rh = readFileSync('src/lib/candidatos/rh.ts', 'utf8');
-  const rotas = readFileSync('src/app/api/candidatos/[id]/route.ts', 'utf8') + readFileSync('src/app/api/candidatos/route.ts', 'utf8');
+  const rotas = readFileSync('src/app/api/candidatos/[unidade]/[id]/route.ts', 'utf8') + readFileSync('src/app/api/candidatos/route.ts', 'utf8');
   it('o CNPJ e o nome do gerente saem do servidor, nunca do corpo', () => {
     expect(rh).toContain('gerente: { nome: user.name }');
     expect(rh).not.toMatch(/dados\.unidadeCnpj|b\.unidadeCnpj|dados\.gerente/);
@@ -130,5 +142,35 @@ describe('fonte — o que o contrato proíbe', () => {
   it('a tela não tem lista de campos fixa', () => {
     const tela = readFileSync('src/components/candidatos/candidato-client.tsx', 'utf8');
     expect(tela).not.toMatch(/['"](cpf|rg|pis|setor_id|data_nascimento)['"]\s*[:,\]]/);
+  });
+});
+
+describe('v1.256.0 — a tela em passos', () => {
+  it('um cartão por etapa, aberto no passo em que o candidato está', () => {
+    const h = html();
+    expect((h.match(/data-testid="passo"/g) ?? []).length).toBe(3);
+    expect(h).toMatch(/data-testid="passo" data-situacao="atual" data-aberto="true"/);
+    expect((h.match(/<details open=""/g) ?? []).length).toBe(1);
+    expect(h).toContain('o candidato está aqui');
+  });
+  it('avançar diz para onde vai; a ficha é um botão que abre a janela', () => {
+    const h = html({ acoes: [{ acao: 'avancar', faltando: [] }] });
+    expect(h).toMatch(/data-testid="acao-avancar"[^>]*>Enviar para <!-- -->Exames|data-testid="acao-avancar"[^>]*>Enviar para Exames/);
+    expect(h).toContain('data-testid="abrir-ficha"');
+    expect(h).toContain('data-testid="barra-de-acoes"');
+    expect(h).not.toContain('data-testid="ficha-do-candidato"');
+  });
+  it('reprovado: só o selo na lista, sem a etapa em que foi', () => {
+    const c = { ...lerDetalhe({ candidatoId: '9', nome: 'Caio Lima', etapa: 'Entrevista Técnica', situacao: 'Reprovado', etapas: [{ nome: 'Triagem', situacao: 'concluida' }, { nome: 'Entrevista Técnica', situacao: 'reprovada' }] })!, unitId: 'u1', unitName: 'Moreira' };
+    const h = renderToString(<ListaDeCandidatos candidatos={[c]} encerrados variasUnidades={false} />);
+    expect(h).toContain('data-testid="selo-reprovado"');
+    expect(h).not.toContain('Entrevista Técnica');
+    expect(h).not.toContain('data-situacao="reprovada"');
+  });
+  it('fonte: a unidade vai no CAMINHO da chamada e a assinatura sai sem o prefixo', () => {
+    const tela = readFileSync('src/components/candidatos/candidato-client.tsx', 'utf8');
+    expect(tela).toContain('/api/candidatos/${encodeURIComponent(unidadeId)}/${encodeURIComponent(cand.candidatoId)}');
+    expect(tela).not.toMatch(/\?unidade=/);
+    expect(tela).toContain('semPrefixoDaImagem(assinatura)');
   });
 });

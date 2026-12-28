@@ -29,7 +29,7 @@ const ger = (): SessionUser => ({ id: gerId, name: 'Gerente Vaga', role: 'MANAGE
 const sup = (): SessionUser => ({ id: supId, name: 'Supervisora Vaga', role: 'SUPERVISOR', unitIds: [unitId, outraId], seesAllUnits: false, needsTerms: false });
 
 const amanha = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-const pessoa = (over: Record<string, unknown> = {}) => ({ cargo: 'Garçom', motivo: 'AUMENTO_QUADRO', escala: '6x1', horario: '11:00 às 19:20', inicioDesejado: amanha, ...over });
+const pessoa = (over: Record<string, unknown> = {}) => ({ cargo: 'Garçom', motivo: 'AUMENTO_QUADRO', escala: '5x2', horario: '11:00 às 19:20', inicioDesejado: amanha, ...over });
 const corpo = (over: Record<string, unknown> = {}) => ({ unitId, prioridade: 'NORMAL', pessoas: [pessoa()], ...over });
 const pdf = (nome = 'cv.pdf') => new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a])], nome, { type: 'application/pdf' });
 
@@ -250,6 +250,65 @@ describe('currículo novo em vaga que já está no RH', () => {
     expect((await anexarCurriculos(sup(), id, [{ file: pdf('direto.pdf'), indicadoPor: null }])).ok).toBe(true);
     const c = await prisma.vagaCurriculo.findFirst({ where: { vagaId: id, nomeArquivo: 'direto.pdf' } });
     expect(c).toMatchObject({ fluxo: 'ENVIADO_RH', rhEnvioSituacao: 'NA_FILA' });
+  });
+
+  it('RH que ainda não recebe "curriculo": fica na fila sem erro, sem tentativa, e vai sozinho quando liberar (v1.256.0)', async () => {
+    chave = 'chave-de-teste';
+    const original = globalThis.fetch;
+    let liberado = false;
+    const acoes: string[] = [];
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      const b = JSON.parse(init?.body ?? '{}') as { acao?: string };
+      acoes.push(String(b.acao));
+      if (b.acao === 'curriculo' && !liberado) return new Response(JSON.stringify({ ok: false, error: 'acao deve ser criar ou cancelar' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ ok: true }), { status: 201, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const agora = new Date();
+      const r1 = await despacharVagas(agora);
+      expect(r1.esperandoRh).toBe(1);
+      /* UM testou; os outros esperam juntos, sem chamar o RH. */
+      expect(acoes.filter((a) => a === 'curriculo')).toHaveLength(1);
+      const c = await prisma.vagaCurriculo.findFirst({ where: { vagaId: id, nomeArquivo: 'direto.pdf' } });
+      expect(c).toMatchObject({ fluxo: 'ENVIADO_RH', rhEnvioSituacao: 'NA_FILA', rhEnvioTentativas: 0, rhEnvioMotivo: 'Aguardando o RH liberar' });
+      expect(c!.rhEnvioProximaEm!.getTime() - agora.getTime()).toBe(60 * 60_000);
+      expect(await prisma.vagaEvento.count({ where: { vagaId: id, tipo: 'RH_ERRO' } })).toBe(0);
+      /* Antes de uma hora, ninguém tenta de novo. */
+      await despacharVagas(new Date(agora.getTime() + 10 * 60_000));
+      expect(acoes.filter((a) => a === 'curriculo')).toHaveLength(1);
+      /* O RH liberou: na hora seguinte vai sozinho. */
+      liberado = true;
+      await despacharVagas(new Date(agora.getTime() + 61 * 60_000));
+      expect(await prisma.vagaCurriculo.findFirst({ where: { vagaId: id, nomeArquivo: 'direto.pdf' } })).toMatchObject({ rhEnvioSituacao: 'ENVIADO', rhEnvioMotivo: null });
+    } finally {
+      globalThis.fetch = original;
+      chave = '';
+    }
+  });
+
+  it('currículo em vaga CONCLUÍDA ainda vai ao RH; em vaga que nunca chegou ao RH, não (v1.256.0)', async () => {
+    const v = await novaAprovada(); await entregar(v);
+    expect((await anexarCurriculos(ger(), v, [{ file: pdf('tarde.pdf'), indicadoPor: null }])).ok).toBe(true);
+    await prisma.vagaSolicitacao.update({ where: { id: v }, data: { status: 'CONCLUIDA' } });
+    const c = (await prisma.vagaCurriculo.findFirst({ where: { vagaId: v, nomeArquivo: 'tarde.pdf' } }))!;
+    expect(await avaliarCurriculo(ger(), v, c.id, { enviar: true })).toMatchObject({ ok: false, status: 409 });
+    expect((await avaliarCurriculo(sup(), v, c.id, { enviar: true })).ok).toBe(true);
+    expect(await prisma.vagaCurriculo.findUnique({ where: { id: c.id } })).toMatchObject({ fluxo: 'ENVIADO_RH', rhEnvioSituacao: 'NA_FILA' });
+    /* Concluída não aceita anexo novo do gerente. */
+    expect(await anexarCurriculos(ger(), v, [{ file: pdf('outro.pdf'), indicadoPor: null }])).toMatchObject({ ok: false, status: 409 });
+
+    const nunca = await novaAprovada(); await entregar(nunca);
+    expect((await anexarCurriculos(ger(), nunca, [{ file: pdf('orfao.pdf'), indicadoPor: null }])).ok).toBe(true);
+    await prisma.vagaSolicitacao.update({ where: { id: nunca }, data: { status: 'CANCELADA', rhChegouEm: null } });
+    const o = (await prisma.vagaCurriculo.findFirst({ where: { vagaId: nunca, nomeArquivo: 'orfao.pdf' } }))!;
+    expect(await avaliarCurriculo(sup(), nunca, o.id, { enviar: true })).toMatchObject({ ok: false, status: 409 });
+    expect((await avaliarCurriculo(sup(), nunca, o.id, { enviar: false, motivo: 'A vaga foi cancelada antes do RH.' })).ok).toBe(true);
+  });
+
+  it('a 6x1 é recusada no pedido novo (v1.256.0)', async () => {
+    const r = await criarVaga(ger(), corpo({ pessoas: [pessoa({ escala: '6x1' })] }), []);
+    expect(r).toMatchObject({ ok: false, status: 400 });
+    expect(!r.ok && r.error).toMatch(/6x1 não existe mais/);
   });
 
   it('arquivo que não é currículo é recusado', async () => {

@@ -29,7 +29,11 @@ export const MOTIVOS: { value: Motivo; label: string }[] = [
 ];
 export const ROTULO_DO_MOTIVO: Record<Motivo, string> = { SUBSTITUICAO: 'Substituição', AUMENTO_QUADRO: 'Aumento de quadro', NOVA_FUNCAO: 'Nova função' };
 
-export const ESCALAS = ['6x1', '5x2', '12x36', '4x2'];
+/** v1.256.0 — a 6x1 saiu (16/12/2026: o grupo migrou para a 5x2). Vaga antiga com 6x1 segue aparecendo como foi pedida. */
+export const ESCALAS = ['5x2', '12x36', '4x2'];
+/** "6x1", "6 x 1", "6X1 noturno", "6/1"… — o servidor recusa também no "Outra (digitar)". */
+export const ehEscala6x1 = (v: string) => /(^|\D)6\s*[x×/]\s*1(\D|$)/i.test(v);
+export const MENSAGEM_SEM_6X1 = 'a escala 6x1 não existe mais. Escolha 5x2, 12x36, 4x2 ou outra.';
 export type Prioridade = 'NORMAL' | 'URGENTE';
 export const PESSOAS_MAX = 20;
 export const MOTIVO_MIN = 10;
@@ -106,7 +110,9 @@ export interface ErroDeCampo { pessoa: number | null; campo: string; mensagem: s
  * mais de uma. `dataMinima` é hoje — ou, na EDIÇÃO, a mais antiga entre hoje e a
  * data que a vaga já tinha (o início que já estava no passado não trava a correção).
  */
-export function validarVaga(d: DadosDaVaga, opts: { dataMinima: string }): ErroDeCampo[] {
+export function validarVaga(d: DadosDaVaga, opts: { dataMinima: string; escalasQueJaTinha?: string[] }): ErroDeCampo[] {
+  /* Na EDIÇÃO, a 6x1 que a vaga antiga já tinha não trava a correção de outro campo. */
+  const jaTinha = new Set((opts.escalasQueJaTinha ?? []).map((x) => x.trim().toLowerCase()));
   const erros: ErroDeCampo[] = [];
   if (!d.unitId) erros.push({ pessoa: null, campo: 'unitId', mensagem: 'Escolha a unidade.' });
   if (d.pessoas.length < 1) erros.push({ pessoa: null, campo: 'pessoas', mensagem: 'Informe pelo menos uma pessoa.' });
@@ -119,6 +125,7 @@ export function validarVaga(d: DadosDaVaga, opts: { dataMinima: string }): ErroD
     if (!MOTIVOS.some((m) => m.value === p.motivo)) e('motivo', 'escolha o motivo.');
     if (p.motivo === 'SUBSTITUICAO' && !(p.substituiNome && p.substituiNome.length >= 2)) e('substitui', 'diga quem está sendo substituído.');
     if (p.escala.length < 2) e('escala', 'informe a escala.');
+    else if (ehEscala6x1(p.escala) && !jaTinha.has(p.escala.trim().toLowerCase())) e('escala', MENSAGEM_SEM_6X1);
     if (p.horario.length < 3) e('horario', 'informe o horário.');
     if (!dataValida(p.inicioDesejado)) e('inicioDesejado', 'informe o início desejado.');
     else if (p.inicioDesejado < opts.dataMinima) e('inicioDesejado', 'o início desejado não pode ser antes de hoje.');
@@ -170,7 +177,8 @@ export function acoesDaVaga(status: StatusDaVaga, papel: Papel): Acao[] {
     if (status === 'PENDENTE_APROVACAO') for (const a of ['aprovar', 'devolver', 'cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
     if (status === 'DEVOLVIDA') for (const a of ['cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
     if (status === 'APROVADA') for (const a of ['anexar', 'avaliarCurriculo', 'cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
-    if (status === 'CONCLUIDA' || status === 'CANCELADA') out.add('excluir');
+    /* v1.256.0 — currículo que ficou esperando o supervisor ainda vai ao RH (banco de talentos deles). */
+    if (status === 'CONCLUIDA' || status === 'CANCELADA') { out.add('avaliarCurriculo'); out.add('excluir'); }
   }
   return [...out];
 }

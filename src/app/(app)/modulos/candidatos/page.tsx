@@ -1,4 +1,7 @@
-import { CheckCircle2, Hand, Hourglass, Users } from 'lucide-react';
+import { BarChart3, CheckCircle2, Hand, Hourglass, List, Users } from 'lucide-react';
+import { SegmentedNav } from '@/components/ui/ds/segmented-nav';
+import { abasDeVagasECandidatos, TITULO_VAGAS_E_CANDIDATOS } from '@/lib/vagas/abas-do-menu';
+import { permissoesDeVagas } from '@/lib/vagas/dados';
 import { getSessionUser } from '@/lib/auth/session';
 import { LargeTitle } from '@/components/layout/page-chrome';
 import { SgoKpi, SgoKpis } from '@/components/sgo/sgo-kpi';
@@ -9,6 +12,8 @@ import { shortUnitName } from '@/lib/unit-name';
 
 export const dynamic = 'force-dynamic';
 
+const ICONE_DA_ABA = { vagas: <List className="h-3.5 w-3.5" />, candidatos: <Users className="h-3.5 w-3.5" />, painel: <BarChart3 className="h-3.5 w-3.5" /> };
+
 /**
  * CANDIDATOS (v1.254.0) — os candidatos do RH nas unidades do usuário, na mesma
  * proposta do SGO dos postos. A lista vem do RH NA HORA; o SGO não guarda cópia.
@@ -16,7 +21,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function CandidatosPage({ searchParams }: { searchParams: { aba?: string; unidade?: string } }) {
   const user = (await getSessionUser())!;
-  const perm = await permissoesDeCandidatos(user);
+  const [perm, permVagas] = await Promise.all([permissoesDeCandidatos(user), permissoesDeVagas(user)]);
   if (!perm.ver) return <p className="text-sm text-ink-500">Você não tem acesso aos Candidatos.</p>;
 
   const { comCnpj, semCnpj } = await unidadesDoUsuario(user);
@@ -34,19 +39,15 @@ export default async function CandidatosPage({ searchParams }: { searchParams: {
   return (
     <div className="space-y-4" data-testid="candidatos">
       <LargeTitle
-        title="Candidatos"
+        title={TITULO_VAGAS_E_CANDIDATOS}
         subtitle="Quem está no processo de contratação da sua unidade. A ficha fica no RH: aqui você acompanha e faz a sua parte."
-        tabs={[
-          { label: 'Em andamento', href: link(''), active: !encerrados },
-          { label: 'Encerrados', href: link('encerrados'), active: encerrados },
-        ]}
+        tabs={abasDeVagasECandidatos({ vagas: permVagas.ver, candidatos: true }, 'candidatos').map((a) => ({ label: a.label, icon: ICONE_DA_ABA[a.id], href: a.href, active: a.active, testId: a.testId }))}
       />
 
-      {variasUnidades && (
-        <div className="sgo-filtros -mx-4">
-          <UnitSelectNav units={[{ id: '', name: 'Todas as minhas unidades' }, ...comCnpj.map((u) => ({ id: u.id, name: shortUnitName(u.nome) }))]} selected={unidade} paramName="unidade" label="Unidade" />
-        </div>
-      )}
+      <div className="sgo-filtros -mx-4">
+        <SegmentedNav aria-label="Situação dos candidatos" value={encerrados ? 'encerrados' : ''} options={[{ value: '', label: 'Em andamento', href: link('') }, { value: 'encerrados', label: 'Encerrados', href: link('encerrados') }]} />
+        {variasUnidades && <UnitSelectNav units={[{ id: '', name: 'Todas as minhas unidades' }, ...comCnpj.map((u) => ({ id: u.id, name: shortUnitName(u.nome) }))]} selected={unidade} paramName="unidade" label="Unidade" />}
+      </div>
 
       {!encerrados && candidatos.length > 0 && (
         /* No celular, dois por linha: empilhados, os quatro empurravam a lista para fora da primeira tela. */
