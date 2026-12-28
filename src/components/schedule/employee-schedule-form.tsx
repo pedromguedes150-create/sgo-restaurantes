@@ -7,8 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/ds/select';
 import { DatePicker } from '@/components/ui/ds/date-picker';
-import { DIAS_DA_SEMANA, MODO_LABEL, MODO_EXPLICACAO, DOMINGO_DO_MES_PADRAO, DOMINGOS_NO_MES, type ModoDeFolga } from '@/lib/schedule/vigencia';
-import { proximosDiasTrabalhados } from '@/lib/schedule/planned';
+import {
+  DIAS_DA_SEMANA, MODO_LABEL, MODO_EXPLICACAO, DOMINGO_DO_MES_PADRAO, DOMINGOS_NO_MES, type ModoDeFolga,
+  RODIZIOS_DE_DOMINGO, ROTULO_DO_RODIZIO, FOLGAS_POR_SEMANA, rotuloDaSemanaDoRodizio, semanasDaMascara,
+  mascaraInicial, erroDaMascara, domingosParaEscolher, domingoEquivalente,
+} from '@/lib/schedule/vigencia';
+import { proximosDiasTrabalhados, folgaNoDia, type VersaoParaPlanejado } from '@/lib/schedule/planned';
 
 export interface TipoDeEscala {
   id: string;
@@ -32,6 +36,9 @@ export interface EscalaAtual {
   offMode: ModoDeFolga;
   weeklyOffDay: number | null;
   sundayOfMonth: number | null;
+  /** Rodízio de domingo do 5x2: um domingo de folga (YYYY-MM-DD) e as semanas marcadas. */
+  sundayRefDate?: string | null;
+  rotationMask?: string | null;
   shiftId: string | null;
   startTime: string | null;
   breakTime: string | null;
@@ -60,6 +67,59 @@ function dataBR(iso: string): string {
 /** O ciclo cadastrado fecha na semana? (é o que decide folga fixa × ciclo corrido) */
 function cicloSemanal(t: Pick<TipoDeEscala, 'workDays' | 'offDays'> | null | undefined): boolean {
   return t ? t.workDays + t.offDays === 7 : false;
+}
+
+/** 5x2: a escala em que o domingo de folga segue o rodízio. */
+const ehCincoPorDois = (t: Pick<TipoDeEscala, 'workDays' | 'offDays'> | null | undefined) => Boolean(t && t.workDays === 5 && t.offDays === 2);
+const ehDozePorTrintaESeis = (t: Pick<TipoDeEscala, 'workDays' | 'offDays'>) => t.workDays === 1 && t.offDays === 1;
+
+/**
+ * Só 5x2 e 12x36 são oferecidos (Daniel, 28/12/2026: com o fim da 6x1, o
+ * funcionário está numa ou na outra). Se o cadastro não tiver nenhum dos dois,
+ * a lista inteira volta — melhor do que uma folha sem opção.
+ */
+export function tiposOferecidos<T extends Pick<TipoDeEscala, 'workDays' | 'offDays'>>(tipos: T[]): T[] {
+  /* 5x2 primeiro: é a escala da maioria, e a folha abre nela. */
+  const so = [...tipos.filter((t) => ehCincoPorDois(t)), ...tipos.filter((t) => ehDozePorTrintaESeis(t))];
+  return so.length > 0 ? so : tipos;
+}
+
+const INICIAIS_DOS_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const SEMANAS_NA_PREVIA = 6;
+
+/**
+ * O "quadro da parede": seis semanas a partir da semana em que a escala começa
+ * a valer, com as folgas marcadas. É a conferência antes de salvar.
+ */
+export function CalendarioDeFolgas({ versao, aPartirDe }: { versao: VersaoParaPlanejado; aPartirDe: string }) {
+  const [y, m, d] = aPartirDe.split('-').map(Number);
+  const inicio = new Date(Date.UTC(y, m - 1, d));
+  if (Number.isNaN(inicio.getTime())) return null;
+  const domingo = inicio.getTime() - inicio.getUTCDay() * 86_400_000;
+  const semanas = Array.from({ length: SEMANAS_NA_PREVIA }, (_, s) =>
+    Array.from({ length: 7 }, (_, i) => new Date(domingo + (s * 7 + i) * 86_400_000)));
+  return (
+    <div className="mt-2" data-testid="calendario-de-folgas">
+      <p className="mb-1 text-xs font-semibold text-ink-900">Confira as folgas nas próximas semanas <span className="font-normal text-ink-500">(em destaque = folga)</span></p>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {INICIAIS_DOS_DIAS.map((n) => <span key={n} className="text-[11px] font-semibold text-ink-500">{n}</span>)}
+        {semanas.flat().map((dia) => {
+          const antes = dia.getTime() < inicio.getTime();
+          const folga = !antes && folgaNoDia(versao, dia);
+          return (
+            <span
+              key={dia.getTime()}
+              data-folga={folga ? 'sim' : 'nao'}
+              className={`rounded-md py-1 text-xs ${antes ? 'text-ink-500 opacity-40' : folga ? 'bg-brand font-bold text-on-brand' : 'bg-sunken text-ink-900'}`}
+            >
+              {String(dia.getUTCDate()).padStart(2, '0')}/{String(dia.getUTCMonth() + 1).padStart(2, '0')}
+              <span className="block text-[11px] font-normal">{folga ? 'Folga' : '\u00a0'}</span>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -98,7 +158,9 @@ export function EmployeeScheduleForm({
 }) {
   const [collaboratorId, setCollaboratorId] = useState(pessoaFixa?.id ?? '');
   const [unidade, setUnidade] = useState(unitId);
-  const [templateId, setTemplateId] = useState(atual?.templateId ?? tipos[0]?.id ?? '');
+  const oferecidos = useMemo(() => tiposOferecidos(tipos), [tipos]);
+  const [templateId, setTemplateId] = useState(() =>
+    oferecidos.some((t) => t.id === atual?.templateId) ? (atual?.templateId as string) : oferecidos[0]?.id ?? '');
   /* A folha abre na VIGÊNCIA gravada, não em "hoje": reabrir a escala de
      alguém precisa mostrar o que foi feito. Salvar com a mesma data corrige a
      vigência atual (regra do servidor); para mudar a partir de outro dia, a
@@ -114,6 +176,11 @@ export function EmployeeScheduleForm({
     const tipoGravado = tipos.find((t) => t.id === atual?.templateId);
     return tipoGravado && !cicloSemanal(tipoGravado) ? atual?.anchorDate ?? '' : '';
   });
+  /* RODÍZIO DE DOMINGO (5x2): quantas semanas, quais dias em cada uma e qual é
+     o primeiro domingo de folga. Reabre com o que já está gravado. */
+  const gravadas = semanasDaMascara(atual?.offMode === 'FIXED_PLUS_SUNDAY_ROTATION' ? atual?.rotationMask : null);
+  const [semanasMarcadas, setSemanasMarcadas] = useState<string[]>(() => (gravadas.length ? gravadas : semanasDaMascara(mascaraInicial(2))));
+  const [primeiroDomingo, setPrimeiroDomingo] = useState<string>(atual?.sundayRefDate ?? '');
   const [shiftId, setShiftId] = useState(atual?.shiftId ?? '');
   const [entrada, setEntrada] = useState(atual?.startTime ?? '');
   const [pausa, setPausa] = useState(atual?.breakTime ?? '');
@@ -125,6 +192,49 @@ export function EmployeeScheduleForm({
      tamanho a folga anda sozinha, e mostrar o campo prometeria o que o gerador
      não cumpre. */
   const semanal = cicloSemanal(tipo);
+  const rodizio = ehCincoPorDois(tipo);
+  const mascara = semanasMarcadas.join('|');
+  const domingos = useMemo(() => domingosParaEscolher(startDate || hojeISO(), semanasMarcadas.length), [startDate, semanasMarcadas.length]);
+  /* O domingo escolhido continua valendo quando a data de início muda: entre
+     os oferecidos, fica o que cai na mesma semana do rodízio. */
+  const domingoEscolhido = domingos.includes(primeiroDomingo)
+    ? primeiroDomingo
+    : (primeiroDomingo && domingoEquivalente(domingos, { sundayRefDate: primeiroDomingo, rotationMask: mascara })) || domingos[0] || '';
+  const erroDoRodizio = rodizio ? erroDaMascara(mascara, semanasMarcadas.length) : null;
+
+  function trocarRodizio(n: number) {
+    setSemanasMarcadas(semanasDaMascara(mascaraInicial(n)));
+  }
+  /** Marca ou desmarca um dia. O domingo é da regra: não se mexe nele aqui. */
+  function alternarDia(semana: number, dia: number) {
+    if (dia === 0) return;
+    setSemanasMarcadas((antes) => antes.map((s, i) => {
+      if (i !== semana) return s;
+      const dias = [...s];
+      if (dias[dia] === 'F') { dias[dia] = 'T'; return dias.join(''); }
+      const livres = FOLGAS_POR_SEMANA - (s[0] === 'F' ? 1 : 0);
+      const marcados = dias.map((c, j) => (j > 0 && c === 'F' ? j : -1)).filter((j) => j > 0);
+      /* Semana já completa: o toque TROCA a folga (sai a mais antiga da lista),
+         em vez de obrigar a desmarcar antes. */
+      if (marcados.length >= livres) dias[marcados[0]] = 'T';
+      dias[dia] = 'F';
+      return dias.join('');
+    }));
+  }
+
+  /* A escala como o gerador vai lê-la — alimenta o calendário de conferência. */
+  const versaoDaPrevia = useMemo<VersaoParaPlanejado | null>(() => {
+    if (!tipo) return null;
+    const base = { workDays: tipo.workDays, offDays: tipo.offDays, sundayEveryWeeks: null, sundayOfMonth: null };
+    const data = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+    const inicioISO = startDate || hojeISO();
+    if (rodizio) {
+      if (erroDoRodizio || !domingoEscolhido) return null;
+      return { ...base, anchorDate: data(inicioISO), startDate: data(inicioISO), weeklyOffDay: 1, offMode: 'FIXED_PLUS_SUNDAY_ROTATION', sundayRefDate: data(domingoEscolhido), rotationMask: mascara };
+    }
+    if (!semanal && anchor) return { ...base, anchorDate: data(anchor), startDate: data(inicioISO), weeklyOffDay: null, offMode: 'CYCLE_ONLY' };
+    return null;
+  }, [tipo, rodizio, semanal, anchor, startDate, erroDoRodizio, domingoEscolhido, mascara]);
   /* A prévia responde na própria folha à dúvida do 12x36 ("ela trabalha nos
      dias ímpares; e quando o mês tem 31 dias?"): a conta é em dias corridos
      desde o início do ciclo, e a lista MOSTRA a troca de ímpar para par na
@@ -142,14 +252,17 @@ export function EmployeeScheduleForm({
     if (!collaboratorId) { setErro('Selecione o colaborador.'); return; }
     if (!templateId) { setErro('Selecione o tipo de escala.'); return; }
     if (!startDate) { setErro('Informe a partir de quando esta escala vale.'); return; }
-    if (!semanal && !anchor) { setErro('Este ciclo não fecha na semana — informe o dia de início do ciclo.'); return; }
+    if (!semanal && !anchor) { setErro('Informe o primeiro dia trabalhado do ciclo.'); return; }
+    if (rodizio && erroDoRodizio) { setErro(erroDoRodizio); return; }
 
     const ok = await post({
       action: 'saveEmployeeSchedule',
       collaboratorId, unitId: unidade || unitId, templateId, startDate,
-      offMode: semanal ? modo : 'CYCLE_ONLY',
-      weeklyOffDay: semanal ? Number(offDay) : null,
-      sundayOfMonth: semanal && modo === 'FIXED_PLUS_SUNDAY' ? Number(domingo) : null,
+      offMode: rodizio ? 'FIXED_PLUS_SUNDAY_ROTATION' : semanal ? modo : 'CYCLE_ONLY',
+      weeklyOffDay: semanal && !rodizio ? Number(offDay) : null,
+      rotationMask: rodizio ? mascara : null,
+      sundayRefDate: rodizio ? domingoEscolhido : null,
+      sundayOfMonth: semanal && !rodizio && modo === 'FIXED_PLUS_SUNDAY' ? Number(domingo) : null,
       anchorDate: semanal ? null : anchor,
       shiftId: shiftId || null,
       startTime: entrada || null, breakTime: pausa || null, endTime: saida || null,
@@ -186,22 +299,82 @@ export function EmployeeScheduleForm({
         <Select
           label="Tipo de escala" size="sm" placeholder="Selecione…"
           value={templateId} onValueChange={setTemplateId}
-          options={tipos.map((t) => ({ value: t.id, label: t.name, hint: `${t.workDays}x${t.offDays}` }))}
+          options={oferecidos.map((t) => ({ value: t.id, label: t.name }))}
         />
       </div>
 
       {tipo && (
-        <p className="mt-1 text-[11px] text-ink-500">
-          Ciclo: trabalha {tipo.workDays}, folga {tipo.offDays} · {tipo.workDays + tipo.offDays} dia(s)
-          {semanal ? ' · fecha na semana' : ' · não fecha na semana'}
+        <p className="mt-1 text-xs text-ink-500" data-testid="explicacao-do-tipo">
+          {rodizio
+            ? <>5x2: <b>duas folgas por semana</b> (a semana vai de domingo a sábado). O domingo segue o rodízio; os outros dias você escolhe.</>
+            : ehDozePorTrintaESeis(tipo)
+              ? <>12x36: trabalha <b>um dia sim, um dia não</b>, contando a partir do primeiro dia trabalhado.</>
+              : <>Ciclo: trabalha {tipo.workDays}, folga {tipo.offDays}.</>}
         </p>
       )}
 
       {/* CONFIGURAÇÃO DE FOLGA — o que faltava. */}
       <div className="mt-3 rounded-md border border-line-strong p-2.5">
-        <p className="mb-2 text-sm font-semibold text-ink-900">Configuração de folga</p>
+        <p className="mb-2 text-sm font-semibold text-ink-900">{rodizio ? 'Folgas do colaborador' : 'Configuração de folga'}</p>
 
-        {semanal ? (
+        {rodizio ? (
+          <div className="space-y-3" data-testid="rodizio-de-domingo">
+            <div>
+              <Select
+                label="1. Como é o domingo de folga?" size="sm"
+                value={String(semanasMarcadas.length)} onValueChange={(v) => trocarRodizio(Number(v))}
+                options={RODIZIOS_DE_DOMINGO.map((n) => ({ value: String(n), label: ROTULO_DO_RODIZIO[n] }))}
+              />
+            </div>
+            {semanasMarcadas.length > 1 && (
+              <Select
+                label="2. Qual é o primeiro domingo de folga?" size="sm"
+                value={domingoEscolhido} onValueChange={setPrimeiroDomingo}
+                options={domingos.map((d) => ({ value: d, label: `Domingo, ${dataBR(d)}` }))}
+              />
+            )}
+            <div>
+              <p className="mb-1 text-xs font-medium text-ink-900">
+                {semanasMarcadas.length > 1 ? '3.' : '2.'} Toque nos dias de folga de cada semana ({FOLGAS_POR_SEMANA} por semana)
+              </p>
+              <div className="space-y-2">
+                {semanasMarcadas.map((s, i) => {
+                  const folgas = (s.match(/F/g) ?? []).length;
+                  const falta = FOLGAS_POR_SEMANA - folgas;
+                  return (
+                    <div key={i} className="rounded-md bg-sunken p-2" data-testid={`semana-do-rodizio-${i}`}>
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-xs font-semibold text-ink-900">{rotuloDaSemanaDoRodizio(i, semanasMarcadas.length)}</span>
+                        <span className={`text-xs ${falta > 0 ? 'font-semibold text-danger' : 'text-success'}`}>
+                          {falta > 0 ? `falta ${falta} folga${falta > 1 ? 's' : ''}` : 'completa'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1">
+                        {INICIAIS_DOS_DIAS.map((nome, d) => {
+                          const folga = s[d] === 'F';
+                          return (
+                            <button
+                              key={nome} type="button" disabled={d === 0}
+                              aria-pressed={folga}
+                              aria-label={`${DIAS_DA_SEMANA[d]}: ${folga ? 'folga' : 'trabalha'}`}
+                              onClick={() => alternarDia(i, d)}
+                              className={`min-h-11 rounded-md border text-xs font-semibold ${folga ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-surface text-ink-900'} ${d === 0 ? 'cursor-not-allowed opacity-80' : ''}`}
+                            >
+                              {nome}
+                              <span className="block text-[11px] font-normal">{folga ? 'Folga' : '—'}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-xs text-ink-500">O domingo já vem marcado pela regra escolhida. Tocar num dia com a semana completa troca a folga.</p>
+            </div>
+            {versaoDaPrevia && <CalendarioDeFolgas versao={versaoDaPrevia} aPartirDe={startDate || hojeISO()} />}
+          </div>
+        ) : semanal ? (
           <div className="space-y-2">
             <Select
               label="Como funciona a folga desse colaborador?" size="sm"
@@ -247,9 +420,10 @@ export function EmployeeScheduleForm({
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-[11px] text-ink-500">
-              Este ciclo <b>não fecha na semana</b>, então a folga anda de dia da semana sozinha — não há dia fixo a
-              escolher. Informe o <b>primeiro dia trabalhado</b> do ciclo.
+            <p className="text-xs text-ink-500">
+              {tipo && ehDozePorTrintaESeis(tipo)
+                ? <>Informe <b>um dia em que o colaborador trabalha</b>. A partir dele o SGO alterna: trabalha, folga, trabalha, folga.</>
+                : <>Este ciclo <b>não fecha na semana</b>, então a folga anda de dia da semana sozinha — não há dia fixo a escolher. Informe o <b>primeiro dia trabalhado</b> do ciclo.</>}
             </p>
             <DatePicker label="Início do ciclo (primeiro dia trabalhado)" size="sm" value={anchor || null} onValueChange={(v) => setAnchor(v ?? '')} />
             {tipo && tipo.workDays === 1 && tipo.offDays === 1 && (
@@ -264,6 +438,7 @@ export function EmployeeScheduleForm({
                 Próximos dias de trabalho por este início: <b>{previa.map(dataBR).join(' · ')}</b>
               </p>
             )}
+            {versaoDaPrevia && <CalendarioDeFolgas versao={versaoDaPrevia} aPartirDe={startDate || hojeISO()} />}
           </div>
         )}
 

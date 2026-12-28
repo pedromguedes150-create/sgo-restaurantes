@@ -1,4 +1,4 @@
-import { soData, diaDeFolgaNaSemana, ehDomingoDoMes, type ModoDeFolga } from './vigencia';
+import { soData, diaDeFolgaNaSemana, ehDomingoDoMes, folgaNoRodizio, type ModoDeFolga } from './vigencia';
 
 /**
  * O Planejado de um dia, a partir da vigência que vale nele.
@@ -27,6 +27,10 @@ export interface VersaoParaPlanejado {
   sundayEveryWeeks: number | null;
   /** Qual domingo do mês é a folga EXTRA (1º…5º), no modo FIXED_PLUS_SUNDAY. */
   sundayOfMonth?: number | null;
+  /** Rodízio de domingo (FIXED_PLUS_SUNDAY_ROTATION): um domingo de folga de referência. */
+  sundayRefDate?: Date | null;
+  /** As semanas do rodízio (dom→sáb em T/F, separadas por '|'). */
+  rotationMask?: string | null;
 }
 
 /** Dias corridos entre duas datas (só a data conta). */
@@ -40,6 +44,11 @@ export function folgaNoDia(v: VersaoParaPlanejado, data: Date): boolean {
   if (ciclo <= 0) return false;
 
   const semanal = ciclo === 7 && v.weeklyOffDay !== null && v.weeklyOffDay !== undefined;
+  if (v.offMode === 'FIXED_PLUS_SUNDAY_ROTATION') {
+    /* 5x2 da rede: o domingo segue o rodízio e os demais dias são os que o
+       gerente marcou em cada semana dele. */
+    return folgaNoRodizio(data, { sundayRefDate: v.sundayRefDate ?? null, rotationMask: v.rotationMask ?? null });
+  }
   if (semanal) {
     /* O domingo do mês é uma folga A MAIS, não uma troca: a folga fixa segue
        valendo naquela semana. Antes ela era MOVIDA para o domingo, e a quinta

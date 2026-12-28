@@ -7,16 +7,16 @@ import { executarAcao, getCandidato, gravarFicha } from '@/lib/candidatos/rh';
 export const dynamic = 'force-dynamic';
 
 /**
- * UM candidato. A unidade vem como ID de unidade do SGO e é conferida contra o
+ * UM candidato. A unidade vai no CAMINHO (v1.256.0), como ID de unidade do SGO, e é conferida contra o
  * alcance de quem está logado; o CNPJ e o nome do gerente saem do servidor.
  * Nenhum valor da ficha vai para log (o `catch` não imprime o corpo).
  */
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: { unidade: string; id: string } }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
   const negado = await guardaDaRota(user.role, req);
   if (negado) return negado;
-  const unidade = new URL(req.url).searchParams.get('unidade') ?? '';
+  const unidade = params.unidade;
   try {
     const r = await getCandidato(user, unidade, params.id);
     if (!r.ok) return NextResponse.json({ error: r.erro.error }, { status: r.erro.status });
@@ -26,14 +26,14 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: { unidade: string; id: string } }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
   const negado = await guardaDaRota(user.role, req);
   if (negado) return negado;
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b) return NextResponse.json({ error: 'Requisição inválida' }, { status: 400 });
-  const unidade = String(b.unidade ?? '');
+  const unidade = params.unidade;
   const ctx = requestContext(req);
   try {
     const r = b.tipo === 'ficha'

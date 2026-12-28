@@ -85,6 +85,9 @@ export interface EscalaDescrita {
   offMode: ModoDeFolga;
   weeklyOffDay: number | null;
   sundayOfMonth: number | null;
+  /** Rodízio de domingo do 5x2 (v1.257.0). */
+  sundayRefDate?: string | null;
+  rotationMask?: string | null;
   /** Início do ciclo ('AAAA-MM-DD') — só entra no texto quando o ciclo não fecha na semana. */
   anchorDate: string | null;
   startTime: string | null;
@@ -97,7 +100,7 @@ export function descreverEscala(e: EscalaDescrita): string {
   const ciclo = `${e.workDays}x${e.offDays}`;
   const semanal = e.workDays + e.offDays === 7;
   const partes: string[] = [`escala ${ciclo}`];
-  if (semanal) partes.push(resumoDaFolga(e.offMode, e.weeklyOffDay, e.sundayOfMonth));
+  if (semanal) partes.push(resumoDaFolga(e.offMode, e.weeklyOffDay, e.sundayOfMonth, e));
   else if (e.anchorDate) partes.push(`com dia de trabalho em ${dataBR(e.anchorDate)} e sequência pelo ciclo`);
   if (e.startTime && e.endTime) partes.push(`das ${e.startTime}h às ${e.endTime}h`);
   else if (e.startTime) partes.push(`com entrada às ${e.startTime}h`);

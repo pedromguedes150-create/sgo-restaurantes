@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { canAccessUnit } from '@/lib/scope/unit-scope';
 import { audit } from '@/lib/audit';
-import { ancoraParaFolgaFixa, diaAnterior, soData, DOMINGO_DO_MES_PADRAO, DOMINGOS_NO_MES, type ModoDeFolga } from './vigencia';
+import { ancoraParaFolgaFixa, diaAnterior, soData, DOMINGO_DO_MES_PADRAO, DOMINGOS_NO_MES, erroDaMascara, semanasDaMascara, type ModoDeFolga } from './vigencia';
 import { cicloSemanal, normalizarHora } from './templates';
 import type { SessionUser } from '@/lib/auth/session';
 import type { ScheduleType } from '@prisma/client';
@@ -26,6 +26,10 @@ export interface EscalaInput {
   sundayEveryWeeks?: number | null;
   /** Qual domingo do mes e a folga extra (1º…5º). */
   sundayOfMonth?: number | null;
+  /** Rodízio de domingo: um domingo de folga de referência (YYYY-MM-DD). */
+  sundayRefDate?: string | null;
+  /** Rodízio de domingo: as semanas (dom→sáb em T/F, separadas por '|'). */
+  rotationMask?: string | null;
   /** Quando o ciclo NÃO fecha na semana, é a âncora que posiciona o ciclo. */
   anchorDate?: string | null;
   shiftId?: string | null;
@@ -100,8 +104,28 @@ export async function salvarEscalaDoColaborador(
   }
 
   let weeklyOffDay: number | null = null;
+  let rodizio: { sundayEveryWeeks: number | null; sundayRefDate: Date | null; rotationMask: string | null } = { sundayEveryWeeks: null, sundayRefDate: null, rotationMask: null };
   let ancora: Date;
-  if (semanal) {
+  if (semanal && modo === 'FIXED_PLUS_SUNDAY_ROTATION') {
+    if (template.workDays !== 5 || template.offDays !== 2) {
+      return { ok: false, reason: 'INVALID', message: 'O domingo em rodízio vale só para a escala 5x2.' };
+    }
+    const partes = semanasDaMascara(input.rotationMask);
+    const erro = erroDaMascara(input.rotationMask, partes.length || 2);
+    if (erro) return { ok: false, reason: 'INVALID', message: erro };
+    if (partes.length > 1 && (!ISO.test(input.sundayRefDate ?? '') || dataUTC(input.sundayRefDate!).getUTCDay() !== 0)) {
+      return { ok: false, reason: 'INVALID', message: 'Escolha qual é o primeiro domingo de folga.' };
+    }
+    rodizio = {
+      sundayEveryWeeks: partes.length,
+      sundayRefDate: partes.length > 1 ? dataUTC(input.sundayRefDate!) : null,
+      rotationMask: partes.join('|'),
+    };
+    /* O "dia fixo" não decide nada neste modo; fica gravado o primeiro dia de
+       folga depois do domingo, só para a coluna não ficar vazia. */
+    weeklyOffDay = Math.max(1, partes[0].indexOf('F', 1));
+    ancora = ancoraParaFolgaFixa(weeklyOffDay, template.workDays, inicio);
+  } else if (semanal) {
     const dia = input.weeklyOffDay;
     if (dia === null || dia === undefined || !Number.isInteger(Number(dia)) || Number(dia) < 0 || Number(dia) > 6) {
       return { ok: false, reason: 'INVALID', message: 'Escolha o dia fixo de folga (o ciclo desta escala fecha na semana).' };
@@ -133,6 +157,7 @@ export async function salvarEscalaDoColaborador(
     offMode: modo,
     weeklyOffDay,
     sundayOfMonth,
+    ...rodizio,
     shiftId: input.shiftId || null,
     startTime: normalizarHora(input.startTime),
     breakTime: normalizarHora(input.breakTime),
@@ -179,7 +204,7 @@ export async function salvarEscalaDoColaborador(
   await audit({
     userId: user.id, unitId: input.unitId, action: 'SCHEDULE_PATTERN_SAVE', module: 'SCHEDULE',
     entity: 'employee_schedule', entityId: salvo.id,
-    metadata: { tipo: template.name, ciclo: `${template.workDays}x${template.offDays}`, modo, folga: weeklyOffDay, domingoDoMes: sundayOfMonth, vale_de: input.startDate },
+    metadata: { tipo: template.name, ciclo: `${template.workDays}x${template.offDays}`, modo, folga: weeklyOffDay, domingoDoMes: sundayOfMonth, rodizioDeDomingo: rodizio.sundayEveryWeeks, primeiroDomingo: input.sundayRefDate ?? null, semanasDoRodizio: rodizio.rotationMask, vale_de: input.startDate },
     ...ctx,
   });
 

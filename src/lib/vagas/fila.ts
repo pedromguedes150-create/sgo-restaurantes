@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { notifyUsers } from '@/lib/notifications';
 import { rhSaidaBase, rhSaidaToken } from '@/lib/rh/saida/config';
-import { classificarResposta, corpoAtualizar, corpoCancelar, corpoCriar, corpoCurriculo, esperaAteAProxima, ROTA_DO_RH, TIMEOUT_DO_ENVIO_MS, type CurriculoParaEnviar, type VagaParaEnviar } from '@/lib/vagas/contrato-rh';
+import { ESPERA_ATE_O_RH_LIBERAR_MS, MOTIVO_AGUARDANDO_RH, rhAindaNaoRecebe, classificarResposta, corpoAtualizar, corpoCancelar, corpoCriar, corpoCurriculo, esperaAteAProxima, ROTA_DO_RH, TIMEOUT_DO_ENVIO_MS, type CurriculoParaEnviar, type VagaParaEnviar } from '@/lib/vagas/contrato-rh';
 import { codigoDaVaga } from '@/lib/vagas/regras';
 import { aprovadoresDaUnidade } from '@/lib/vagas/dados';
 import { emBase64 } from '@/lib/vagas/arquivo';
@@ -79,14 +79,24 @@ async function avisarErro(unitId: string, vagaId: string, number: number, motivo
   if (ids.length) await notifyUsers(ids, { title: 'Vaga não chegou ao RH', body: `${codigoDaVaga(number)}: ${motivo}`.slice(0, 300), link: `/modulos/vagas/${vagaId}`, module: 'VAGAS', nivel: 'IMPORTANTE' });
 }
 
-async function enviarVaga(id: string, agora: Date): Promise<'ENVIADO' | 'ERRO' | 'FALHA' | 'PULADO'> {
+type Saida = 'ENVIADO' | 'ERRO' | 'FALHA' | 'PULADO' | 'ESPERA';
+const naEspera = (proxima: Date | null, agora: Date) => Boolean(proxima && proxima.getTime() > agora.getTime());
+
+async function enviarVaga(id: string, agora: Date): Promise<Saida> {
   const v = await lerVaga(id);
   if (!v || v.rhEnvioSituacao === 'ENVIADO' || v.rhEnvioSituacao === 'ERRO' || !v.rhEnvioAcao) return 'PULADO';
+  /* Outra da mesma rodada já descobriu que o RH ainda não recebe a ação: esta espera junto. */
+  if (naEspera(v.rhEnvioProximaEm, agora)) return 'PULADO';
   const dados = await montar(v);
   const corpo = v.rhEnvioAcao === 'cancelar'
     ? corpoCancelar(dados, { motivo: v.motivoCancelamento ?? v.motivoExclusao ?? 'Cancelada no SGO', por: v.canceladoPorNome ?? v.excluidaPorNome ?? 'SGO', canceladoEm: (v.canceladoEm ?? v.excluidaEm ?? agora).toISOString() })
     : v.rhEnvioAcao === 'atualizar' ? corpoAtualizar(dados) : corpoCriar(dados, await anexos(v.curriculos));
   const r = await postar(corpo);
+  if (!('rede' in r) && rhAindaNaoRecebe(v.rhEnvioAcao, r.status, r.corpo)) {
+    /* Sem evento, sem aviso e sem gastar tentativa: todas as alterações esperam juntas e uma testa de hora em hora. */
+    await prisma.vagaSolicitacao.updateMany({ where: { rhEnvioAcao: 'atualizar', rhEnvioSituacao: { in: ['NA_FILA', 'FALHA'] } }, data: { rhEnvioSituacao: 'NA_FILA', rhEnvioHttp: r.status, rhEnvioMotivo: MOTIVO_AGUARDANDO_RH, rhEnvioProximaEm: new Date(agora.getTime() + ESPERA_ATE_O_RH_LIBERAR_MS) } });
+    return 'ESPERA';
+  }
   const c = 'rede' in r ? { situacao: 'FALHA' as const, motivo: r.rede } : classificarResposta(r.status, r.corpo);
   const http = 'rede' in r ? null : r.status;
 
@@ -108,11 +118,12 @@ async function enviarVaga(id: string, agora: Date): Promise<'ENVIADO' | 'ERRO' |
   return 'FALHA';
 }
 
-async function enviarCurriculo(id: string, agora: Date): Promise<'ENVIADO' | 'ERRO' | 'FALHA' | 'PULADO'> {
+async function enviarCurriculo(id: string, agora: Date): Promise<Saida> {
   const c = await prisma.vagaCurriculo.findUnique({ where: { id }, include: { vaga: { select: { id: true, number: true, unitId: true, codigoRh: true, rhChegouEm: true, status: true } } } });
   if (!c || c.removidoEm || c.fluxo !== 'ENVIADO_RH' || c.rhEnvioSituacao === 'ENVIADO' || c.rhEnvioSituacao === 'ERRO') return 'PULADO';
   /* Só depois que a VAGA chegou ao RH — senão espera, sem gastar tentativa. */
   if (!c.vaga.rhChegouEm) return 'PULADO';
+  if (naEspera(c.rhEnvioProximaEm, agora)) return 'PULADO';
   const b64 = await emBase64(c.path);
   if (!b64) {
     await prisma.vagaCurriculo.update({ where: { id }, data: { rhEnvioSituacao: 'ERRO', rhEnvioMotivo: 'O arquivo não está mais no servidor.', rhEnvioProximaEm: null } });
@@ -123,6 +134,10 @@ async function enviarCurriculo(id: string, agora: Date): Promise<'ENVIADO' | 'ER
     gerente: { nome: c.enviadoPorNome, email: gerente?.email ?? null }, anexadoEm: c.enviadoEm.toISOString(),
     supervisor: c.decididoPorNome ? { nome: c.decididoPorNome, email: c.decididoPorEmail } : null, aprovadoEm: c.decididoEm?.toISOString() ?? null, observacao: c.observacaoEnvio,
   }));
+  if (!('rede' in r) && rhAindaNaoRecebe('curriculo', r.status, r.corpo)) {
+    await prisma.vagaCurriculo.updateMany({ where: { fluxo: 'ENVIADO_RH', removidoEm: null, rhEnvioSituacao: { in: ['NA_FILA', 'FALHA'] } }, data: { rhEnvioSituacao: 'NA_FILA', rhEnvioHttp: r.status, rhEnvioMotivo: MOTIVO_AGUARDANDO_RH, rhEnvioProximaEm: new Date(agora.getTime() + ESPERA_ATE_O_RH_LIBERAR_MS) } });
+    return 'ESPERA';
+  }
   const k = 'rede' in r ? { situacao: 'FALHA' as const, motivo: r.rede } : classificarResposta(r.status, r.corpo);
   const http = 'rede' in r ? null : r.status;
   if (k.situacao === 'ENVIADO') {
@@ -140,11 +155,11 @@ async function enviarCurriculo(id: string, agora: Date): Promise<'ENVIADO' | 'ER
   return 'FALHA';
 }
 
-export interface Rodada { rodou: boolean; motivo?: string; vagas: number; curriculos: number; enviados: number; erros: number; falhas: number }
+export interface Rodada { rodou: boolean; motivo?: string; vagas: number; curriculos: number; enviados: number; erros: number; falhas: number; esperandoRh: number }
 
 /** Manda o que está na fila e já venceu a espera. Nunca lança. */
 export async function despacharVagas(agora: Date = new Date()): Promise<Rodada> {
-  const out: Rodada = { rodou: false, vagas: 0, curriculos: 0, enviados: 0, erros: 0, falhas: 0 };
+  const out: Rodada = { rodou: false, vagas: 0, curriculos: 0, enviados: 0, erros: 0, falhas: 0, esperandoRh: 0 };
   if (rodando) return { ...out, motivo: 'JA_RODANDO' };
   rodando = true;
   try {
@@ -154,7 +169,7 @@ export async function despacharVagas(agora: Date = new Date()): Promise<Rodada> 
       return { ...out, motivo: 'SEM_CHAVE' };
     }
     out.rodou = true;
-    const conta = (r: string) => { if (r === 'ENVIADO') out.enviados++; else if (r === 'ERRO') out.erros++; else if (r === 'FALHA') out.falhas++; };
+    const conta = (r: string) => { if (r === 'ENVIADO') out.enviados++; else if (r === 'ERRO') out.erros++; else if (r === 'FALHA') out.falhas++; else if (r === 'ESPERA') out.esperandoRh++; };
     const vagas = await prisma.vagaSolicitacao.findMany({ where: { ...naFila, rhEnvioAcao: { not: null } }, select: { id: true }, orderBy: { updatedAt: 'asc' }, take: 20 });
     for (const v of vagas) { out.vagas++; try { conta(await enviarVaga(v.id, agora)); } catch (e) { console.error('[vagas] falha ao enviar a vaga', v.id, e); out.falhas++; } }
     const cvs = await prisma.vagaCurriculo.findMany({ where: { ...naFila, fluxo: 'ENVIADO_RH', removidoEm: null }, select: { id: true }, orderBy: { enviadoEm: 'asc' }, take: 20 });

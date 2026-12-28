@@ -27,6 +27,8 @@ export interface CandidatoResumo {
   motivo: string | null;
   vaga: VagaDoCandidato | null;
   etapas: Etapa[];
+  /** v1.256.0 — reprovado em alguma etapa. A tela mostra SÓ o selo: nunca em qual etapa foi. */
+  reprovado: boolean;
 }
 
 export type TipoDoCampo = 'texto' | 'data' | 'opcao' | 'sim_nao' | 'email' | 'telefone' | 'cpf' | 'lista';
@@ -77,22 +79,45 @@ function lerVaga(v: unknown): VagaDoCandidato | null {
   return r.sgoVagaId || r.codigoSgo || r.codigoVaga ? r : null;
 }
 
+const semAcentoBaixo = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** O motivo que cita uma etapa (pelo nome ou pela palavra) entregaria onde o candidato foi reprovado. */
+export function motivoCitaEtapa(motivo: string, etapas: { nome: string }[]): boolean {
+  const m = semAcentoBaixo(motivo);
+  if (/\b(etapa|entrevista|triagem|exame|aso|documenta)/.test(m)) return true;
+  return etapas.some((e) => e.nome.length >= 4 && m.includes(semAcentoBaixo(e.nome)));
+}
+
 export function lerResumo(v: unknown): CandidatoResumo | null {
   const o = obj(v);
   const candidatoId = texto(o.candidatoId, 120);
   if (!candidatoId) return null;
+  const lidas = lista(o.etapas).map(lerEtapa).filter((e): e is Etapa => e !== null);
+  const situacao = texto(o.situacao, 60);
+  const reprovado = lidas.some((e) => e.situacao === 'reprovada') || /reprov/.test(semAcentoBaixo(situacao));
+  /* NUNCA dizer em qual etapa foi a reprovação: a etapa reprovada vira concluída
+     AQUI, no servidor — o navegador nem recebe a informação. */
+  const etapas = lidas.map((e) => (e.situacao === 'reprovada' ? { ...e, situacao: 'concluida' as const } : e));
+  const motivoLido = textoOuNulo(o.motivo, 500);
+  const motivo = motivoLido && reprovado && motivoCitaEtapa(motivoLido, lidas) ? null : motivoLido;
   return {
     candidatoId,
     nome: texto(o.nome, 160) || 'Candidato',
     cargo: texto(o.cargo, 120),
     unidade: texto(o.unidade, 160),
     etapa: texto(o.etapa, 80),
-    situacao: texto(o.situacao, 60),
+    situacao: reprovado ? 'Reprovado' : situacao,
     precisaDoGerente: o.precisaDoGerente === true,
-    motivo: textoOuNulo(o.motivo, 500),
+    motivo,
     vaga: lerVaga(o.vaga),
-    etapas: lista(o.etapas).map(lerEtapa).filter((e): e is Etapa => e !== null),
+    etapas,
+    reprovado,
   };
+}
+
+/** No ENCERRADO reprovado some também onde ele parou: sem etapa atual e sem a trilha. */
+export function esconderOndeParou<T extends CandidatoResumo>(c: T): T {
+  return c.reprovado ? { ...c, etapa: '', etapas: [] } : c;
 }
 
 /** Opção pode vir como texto solto ou objeto com nomes diferentes de chave. */
@@ -148,12 +173,49 @@ export function lerDetalhe(v: unknown): CandidatoDetalhe | null {
   const base = lerResumo(v);
   if (!base) return null;
   const o = obj(v);
-  return {
+  const d: CandidatoDetalhe = {
     ...base,
     podePreencher: o.podePreencher === true,
     campos: lista(o.campos).map((c) => lerCampo(c)).filter((c): c is Campo => c !== null),
     acoes: lista(o.acoes).map(lerAcao).filter((a): a is Acao => a !== null),
   };
+  /* Reprovado e sem mais nada a fazer = encerrado: some onde ele parou. Reprovado
+     numa etapa e ainda com ação/ficha aberta continua no processo. */
+  return d.reprovado && !d.precisaDoGerente && !d.podePreencher && d.acoes.length === 0 ? esconderOndeParou(d) : d;
+}
+
+/* ─────────────── o que a tela oferece (v1.256.0) ─────────────── */
+
+export const ehEntrevistaTecnica = (etapa: string) => /entrevista\s+tecnica/.test(semAcentoBaixo(etapa));
+const SO_NA_ENTREVISTA = new Set(['aprovar_entrevista_tecnica', 'recusar']);
+
+/**
+ * Aprovar e Recusar aparecem SÓ na Entrevista Técnica, mesmo que o RH mande
+ * `recusar` em outras etapas. O resto (inclusive ação que o SGO não conhece) passa.
+ */
+export function acoesNaTela(c: Pick<CandidatoDetalhe, 'etapa' | 'acoes'>): Acao[] {
+  const naEntrevista = ehEntrevistaTecnica(c.etapa);
+  return c.acoes.filter((a) => naEntrevista || !SO_NA_ENTREVISTA.has(a.acao));
+}
+
+/** A etapa que vem depois da atual — para o botão "Enviar para <próxima etapa>". */
+export function proximaEtapa(c: Pick<CandidatoResumo, 'etapa' | 'etapas'>): string {
+  const i = c.etapas.findIndex((e) => e.nome === c.etapa);
+  const j = i >= 0 ? i : c.etapas.findIndex((e) => e.situacao === 'atual');
+  return j >= 0 ? c.etapas[j + 1]?.nome ?? '' : '';
+}
+export function rotuloDaAcao(a: Acao, c: Pick<CandidatoResumo, 'etapa' | 'etapas'>): string {
+  if (a.acao !== 'avancar') return a.rotulo;
+  const p = proximaEtapa(c);
+  return p ? `Enviar para ${p}` : a.rotulo;
+}
+
+/** Em que passo a tela abre: o da etapa atual; sem ela, o primeiro que não está concluído. */
+export function passoAberto(c: Pick<CandidatoResumo, 'etapa' | 'etapas'>): number {
+  const i = c.etapas.findIndex((e) => e.nome === c.etapa);
+  if (i >= 0) return i;
+  const j = c.etapas.findIndex((e) => e.situacao === 'atual');
+  return j >= 0 ? j : c.etapas.findIndex((e) => e.situacao !== 'concluida');
 }
 
 /** `/listas`: { setores: [...], cargos: [...] } — qualquer chave que vier. */
@@ -268,6 +330,21 @@ export function assinaturaValida(v: unknown): v is string {
   return Math.floor((m[2]!.length * 3) / 4) <= ASSINATURA_MAX_BYTES;
 }
 
+/**
+ * v1.256.0 — a assinatura viaja da tela ao servidor SEM o prefixo `data:image`
+ * (firewall de publicação costuma barrar imagem em JSON); o servidor remonta.
+ * O tipo sai dos primeiros bytes: PNG começa em "iVBOR", JPG em "/9j/".
+ */
+export const semPrefixoDaImagem = (dataUrl: string) => dataUrl.replace(/^data:image\/[a-z]+;base64,/, '');
+export function remontarAssinatura(v: unknown): string | null {
+  if (typeof v !== 'string' || !v) return null;
+  if (v.startsWith('data:')) return assinaturaValida(v) ? v : null;
+  const tipo = v.startsWith('iVBOR') ? 'png' : v.startsWith('/9j/') ? 'jpeg' : null;
+  if (!tipo) return null;
+  const inteira = `data:image/${tipo};base64,${v}`;
+  return assinaturaValida(inteira) ? inteira : null;
+}
+
 export interface PedidoDeAcao { acao: string; etapaAtual?: string; motivo?: string; assinatura?: string }
 export type AcaoValidada = { ok: true; corpo: PedidoDeAcao } | { ok: false; erro: string };
 
@@ -281,9 +358,12 @@ export function validarAcao(d: Record<string, unknown>): AcaoValidada {
   if (motivo) corpo.motivo = motivo;
   if (acao === 'recusar' && motivo.replace(/[^\p{L}]/gu, '').length < MOTIVO_MIN) return { ok: false, erro: `Escreva o motivo da recusa (pelo menos ${MOTIVO_MIN} letras).` };
   if (acao === 'avancar' && !etapaAtual) return { ok: false, erro: 'Etapa atual não informada. Recarregue a página.' };
+  /* A MESMA regra da tela: aprovar e recusar só na Entrevista Técnica. */
+  if (SO_NA_ENTREVISTA.has(acao) && !ehEntrevistaTecnica(etapaAtual)) return { ok: false, erro: 'Aprovar e recusar são feitos na Entrevista Técnica. Nas outras etapas, a decisão é do RH.' };
   if (acao === 'aprovar_entrevista_tecnica') {
-    if (!assinaturaValida(d.assinatura)) return { ok: false, erro: 'Desenhe a assinatura para aprovar.' };
-    corpo.assinatura = d.assinatura as string;
+    const assinatura = remontarAssinatura(d.assinatura);
+    if (!assinatura) return { ok: false, erro: 'Desenhe a assinatura para aprovar.' };
+    corpo.assinatura = assinatura;
   }
   return { ok: true, corpo };
 }
@@ -334,7 +414,7 @@ export function iniciaisDoNome(nome: string): string {
   return (a + b).toUpperCase();
 }
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const semAcento = semAcentoBaixo;
 
 export interface FiltroDaLista { busca: string; etapa: string; soComVoce: boolean }
 

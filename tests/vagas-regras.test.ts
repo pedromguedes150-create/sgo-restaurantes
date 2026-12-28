@@ -5,11 +5,11 @@ import {
   type PessoaDaVaga, type StatusDaVaga,
 } from '@/lib/vagas/regras';
 import { SITUACOES_DO_RH, situacaoDoRh, seloDoCurriculo, resumoDosCurriculos, desfechoDoFluxo } from '@/lib/vagas/curriculo-situacao';
-import { classificarResposta, corpoAtualizar, corpoCancelar, corpoCriar, corpoCurriculo, ehRetornoDeVaga, esperaAteAProxima, itensDoLote, validarRetornoDaVaga, validarRetornoDoCurriculo, type VagaParaEnviar } from '@/lib/vagas/contrato-rh';
+import { MOTIVO_AGUARDANDO_RH, rhAindaNaoRecebe, classificarResposta, corpoAtualizar, corpoCancelar, corpoCriar, corpoCurriculo, ehRetornoDeVaga, esperaAteAProxima, itensDoLote, validarRetornoDaVaga, validarRetornoDoCurriculo, type VagaParaEnviar } from '@/lib/vagas/contrato-rh';
 import type { CurriculoDTO } from '@/lib/vagas/tipos';
 
 const HOJE = '2026-11-27';
-const pessoa = (over: Partial<PessoaDaVaga> = {}): PessoaDaVaga => ({ cargo: 'Garçom', motivo: 'AUMENTO_QUADRO', escala: '6x1', horario: '11:00 às 19:20', inicioDesejado: '2026-12-01', ...over });
+const pessoa = (over: Partial<PessoaDaVaga> = {}): PessoaDaVaga => ({ cargo: 'Garçom', motivo: 'AUMENTO_QUADRO', escala: '5x2', horario: '11:00 às 19:20', inicioDesejado: '2026-12-01', ...over });
 const vaga = (pessoas: PessoaDaVaga[], over: Record<string, unknown> = {}) => normalizarVaga({ unitId: 'u1', prioridade: 'NORMAL', pessoas, ...over });
 
 describe('formulário — validação', () => {
@@ -62,8 +62,8 @@ describe('quem faz o quê — a tabela exata', () => {
     ['PENDENTE_APROVACAO', ['anexar', 'cancelar'], ['aprovar', 'devolver', 'cancelar', 'editar', 'excluir']],
     ['DEVOLVIDA', ['corrigir', 'anexar', 'cancelar'], ['cancelar', 'editar', 'excluir']],
     ['APROVADA', ['anexar'], ['anexar', 'avaliarCurriculo', 'cancelar', 'editar', 'excluir']],
-    ['CONCLUIDA', [], ['excluir']],
-    ['CANCELADA', [], ['excluir']],
+    ['CONCLUIDA', [], ['avaliarCurriculo', 'excluir']],
+    ['CANCELADA', [], ['avaliarCurriculo', 'excluir']],
   ];
   it.each(T)('%s', (status, dono, aprovador) => {
     expect(acoesDaVaga(status, { dono: true, aprovador: false }).sort()).toEqual([...dono].sort());
@@ -213,5 +213,61 @@ describe('contrato com o RH', () => {
     expect(ehRetornoDeVaga({ sgoCurriculoId: 'clx9abc123' })).toBe(false);
     expect(itensDoLote({ curriculos: [1, 2] })).toEqual({ lote: true, itens: [1, 2] });
     expect(itensDoLote({ sgoCurriculoId: 'x' }).lote).toBe(false);
+  });
+});
+
+/* ───────────── v1.256.0 — prompt do RH, versão 2 (primeira entrega) ───────────── */
+import { ehEscala6x1, ESCALAS } from '@/lib/vagas/regras';
+import { abasDeVagasECandidatos } from '@/lib/vagas/abas-do-menu';
+
+describe('a 6x1 não existe mais (16/12/2026)', () => {
+  const dados = (escala: string) => ({ unitId: 'u1', prioridade: 'NORMAL' as const, pessoas: [pessoa({ escala })] });
+  it('saiu da lista e o servidor recusa também no "Outra (digitar)"', () => {
+    expect(ESCALAS).toEqual(['5x2', '12x36', '4x2']);
+    for (const e of ['6x1', '6 x 1', '6X1 noturno', 'Escala 6/1']) {
+      expect(ehEscala6x1(e), e).toBe(true);
+      expect(validarVaga(dados(e), { dataMinima: '2026-12-01' }).map((x) => x.campo)).toEqual(['escala']);
+    }
+    for (const e of ['5x2', '12x36', '4x2', '16x1', '6x12']) expect(ehEscala6x1(e), e).toBe(false);
+  });
+  it('vaga antiga com 6x1 continua editável: a escala que ela JÁ tinha não trava a correção de outro campo', () => {
+    expect(validarVaga(dados('6x1'), { dataMinima: '2026-12-01', escalasQueJaTinha: ['6x1'] })).toEqual([]);
+    expect(validarVaga(dados('6x1'), { dataMinima: '2026-12-01', escalasQueJaTinha: ['5x2'] })).toHaveLength(1);
+  });
+});
+
+describe('o RH que ainda não recebe a ação', () => {
+  it('400/422 "acao deve ser criar ou cancelar" em currículo ou atualizar = espera, não erro', () => {
+    const corpo = { ok: false, error: 'acao deve ser criar ou cancelar' };
+    expect(rhAindaNaoRecebe('curriculo', 400, corpo)).toBe(true);
+    expect(rhAindaNaoRecebe('atualizar', 422, { message: 'Ação deve ser "criar" ou "cancelar"' })).toBe(true);
+  });
+  it('em criar/cancelar, com outro texto ou outro status, segue a regra de sempre', () => {
+    expect(rhAindaNaoRecebe('criar', 400, { error: 'acao deve ser criar ou cancelar' })).toBe(false);
+    expect(rhAindaNaoRecebe('curriculo', 422, { error: 'arquivo corrompido' })).toBe(false);
+    expect(rhAindaNaoRecebe('curriculo', 500, { error: 'acao deve ser criar ou cancelar' })).toBe(false);
+  });
+  it('o currículo na espera ganha o selo âmbar, não "Não chegou ao RH"', () => {
+    const c = { fluxo: 'ENVIADO_RH', rhEnvioSituacao: 'NA_FILA', rhEnvioMotivo: MOTIVO_AGUARDANDO_RH, rhSituacao: null, removido: false } as unknown as CurriculoDTO;
+    const s = seloDoCurriculo(c, { status: 'APROVADA', rhChegouEm: '2026-12-01T10:00:00Z', rhEnvioSituacao: 'ENVIADO', rhEnvioAcao: 'criar' });
+    expect(s.rotulo).toBe('Aguardando o RH liberar');
+    expect(s.tom).toBe('warning');
+  });
+});
+
+describe('um item no menu, três abas', () => {
+  it('cada aba pede a sua permissão; a ativa vem marcada', () => {
+    expect(abasDeVagasECandidatos({ vagas: true, candidatos: true }, 'candidatos').map((a) => [a.id, a.active])).toEqual([['vagas', false], ['candidatos', true], ['painel', false]]);
+    expect(abasDeVagasECandidatos({ vagas: false, candidatos: true }, 'candidatos').map((a) => a.id)).toEqual(['candidatos']);
+    expect(abasDeVagasECandidatos({ vagas: true, candidatos: false }, 'vagas').map((a) => a.id)).toEqual(['vagas', 'painel']);
+  });
+  it('Candidatos deixou de ser item solto do menu, mas segue na matriz com a sua rota', async () => {
+    const { KEYS_NO_MENU, FORA_DO_MENU, ROTULO_NO_MENU, PORTA_ALTERNATIVA } = await import('@/lib/nav/areas');
+    const { MODULES } = await import('@/lib/permissions');
+    expect(KEYS_NO_MENU.has('CANDIDATOS')).toBe(false);
+    expect('CANDIDATOS' in FORA_DO_MENU).toBe(true);
+    expect(ROTULO_NO_MENU.VAGAS).toBe('Vagas e Candidatos');
+    expect(PORTA_ALTERNATIVA.VAGAS).toBe('CANDIDATOS');
+    expect(MODULES.find((m) => m.key === 'CANDIDATOS')?.nav).toBe('/modulos/candidatos');
   });
 });

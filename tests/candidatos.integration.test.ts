@@ -135,7 +135,7 @@ describe('detalhe, ficha e ações', () => {
     expect(r.ok && r.candidato?.etapa).toBe('Exames');
     expect(rh.chamadas.at(-1)!.corpo).toMatchObject({ acao: 'avancar', etapaAtual: 'Documentação', gerente: { nome: 'Gerente da A' } });
     const n = rh.chamadas.length;
-    const rec = await executarAcao(gerente(), uA, 'a-1', { acao: 'recusar', motivo: 'ab' });
+    const rec = await executarAcao(gerente(), uA, 'a-1', { acao: 'recusar', etapaAtual: 'Entrevista Técnica', motivo: 'ab' });
     expect(rec.ok).toBe(false);
     expect(rh.chamadas).toHaveLength(n);
   });

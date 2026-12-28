@@ -116,7 +116,7 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
             {candidatos.map((c) => (
               <li key={c.candidatoId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className="min-w-[10rem] flex-1">
-                  <Link href={`/modulos/candidatos/${encodeURIComponent(c.candidatoId)}?unidade=${c.unitId}`} className="break-words text-sm font-semibold text-brand">{c.nome}</Link>
+                  <Link href={`/modulos/candidatos/${c.unitId}/${encodeURIComponent(c.candidatoId)}`} className="break-words text-sm font-semibold text-brand">{c.nome}</Link>
                   <p className="text-xs text-ink-500">{[c.cargo, c.etapa || c.situacao].filter(Boolean).join(' · ')}</p>
                   <div className="mt-1"><LinhaDeEtapas etapas={c.etapas} compacta /></div>
                 </div>

@@ -1,6 +1,6 @@
 import { MODULES } from '@/lib/permissions';
 import { viewableNavHrefs } from '@/lib/permissions';
-import { AREAS, type AreaMontada, type ItemDoMenu } from '@/lib/nav/areas';
+import { AREAS, PORTA_ALTERNATIVA, ROTULO_NO_MENU, type AreaMontada, type ItemDoMenu } from '@/lib/nav/areas';
 import type { Role } from '@prisma/client';
 
 /**
@@ -24,13 +24,15 @@ export async function montarMenu(role: Role, recorte?: (href: string) => boolean
       .map((c) => ({
         titulo: c.titulo,
         itens: c.keys.flatMap((k): ItemDoMenu[] => {
-          const m = porKey.get(k);
+          const principal = porKey.get(k);
+          const reserva = PORTA_ALTERNATIVA[k] ? porKey.get(PORTA_ALTERNATIVA[k]) : undefined;
+          const m = principal?.nav && viewable.has(principal.nav) ? principal : reserva;
           if (!m?.nav) return [];
           if (!viewable.has(m.nav)) return [];
           /* Recorte por UNIDADE (pizzaria) vem de fora: a matriz é por perfil e
              não tem essa dimensão. */
           if (recorte && !recorte(m.nav)) return [];
-          return [{ key: m.key, label: m.label, href: m.nav }];
+          return [{ key: m.key, label: ROTULO_NO_MENU[k] ?? m.label, href: m.nav }];
         }),
       }))
       .filter((c) => c.itens.length > 0);

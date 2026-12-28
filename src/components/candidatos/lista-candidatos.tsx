@@ -82,12 +82,12 @@ function Grade({ xs, encerrados, variasUnidades }: { xs: CandidatoDaLista[]; enc
 }
 
 function Cartao({ c, encerrados, variasUnidades }: { c: CandidatoDaLista; encerrados: boolean; variasUnidades: boolean }) {
-  const reprovado = c.etapas.some((e) => e.situacao === 'reprovada');
+  const reprovado = c.reprovado;
   const faixa = c.precisaDoGerente ? 'bg-brand' : reprovado ? 'bg-danger' : encerrados ? 'bg-line-strong' : 'bg-success';
   const linha = [c.cargo, variasUnidades ? c.unitName : ''].filter(Boolean).join(' · ');
   return (
     <Link
-      href={`/modulos/candidatos/${encodeURIComponent(c.candidatoId)}?unidade=${c.unitId}`}
+      href={`/modulos/candidatos/${c.unitId}/${encodeURIComponent(c.candidatoId)}`}
       data-testid="cartao-do-candidato" data-com-voce={c.precisaDoGerente || undefined}
       className="sgo-panel sgo-panel--solid relative block h-full overflow-hidden p-4 pl-5 transition-shadow hover:shadow-sgo-card-hover"
     >
@@ -103,8 +103,10 @@ function Cartao({ c, encerrados, variasUnidades }: { c: CandidatoDaLista; encerr
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {c.precisaDoGerente && <span className="sgo-tag sgo-tag--blue">É com você</span>}
-        <span className={`sgo-tag ${reprovado ? 'sgo-tag--red' : encerrados ? 'sgo-tag--gray' : 'sgo-tag--sky'}`}>{c.etapa || c.situacao || '—'}</span>
-        {encerrados && c.situacao && c.situacao !== c.etapa && <span className="text-[11px] font-semibold text-ink-500">{c.situacao}</span>}
+        {/* Reprovado: só o selo. Em qual etapa foi, a tela não diz. */}
+        {reprovado && <span className="sgo-tag sgo-tag--red" data-testid="selo-reprovado">Reprovado</span>}
+        {(c.etapa || !reprovado) && <span className={`sgo-tag ${encerrados ? 'sgo-tag--gray' : 'sgo-tag--sky'}`}>{c.etapa || c.situacao || '—'}</span>}
+        {encerrados && !reprovado && c.situacao && c.situacao !== c.etapa && <span className="text-[11px] font-semibold text-ink-500">{c.situacao}</span>}
         {c.vaga?.codigoSgo && <span className="text-[11px] text-ink-500">Vaga {c.vaga.codigoSgo}</span>}
       </div>
 

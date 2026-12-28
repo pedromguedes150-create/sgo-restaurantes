@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { BarChart3, List, Plus } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { BarChart3, List, Plus, Users } from 'lucide-react';
 import { getSessionUser } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
@@ -11,6 +12,10 @@ import { PainelDeVagas } from '@/components/vagas/painel-vagas';
 import { listarVagas, permissoesDeVagas } from '@/lib/vagas/dados';
 import { lerPeriodo, montarPainel, noPeriodo, PERIODOS } from '@/lib/vagas/painel';
 import { shortUnitName } from '@/lib/unit-name';
+import { abasDeVagasECandidatos, TITULO_VAGAS_E_CANDIDATOS } from '@/lib/vagas/abas-do-menu';
+import { permissoesDeCandidatos } from '@/lib/candidatos/rh';
+
+const ICONE_DA_ABA = { vagas: <List className="h-3.5 w-3.5" />, candidatos: <Users className="h-3.5 w-3.5" />, painel: <BarChart3 className="h-3.5 w-3.5" /> };
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +26,9 @@ export const dynamic = 'force-dynamic';
  */
 export default async function VagasPage({ searchParams }: { searchParams: { visao?: string; periodo?: string; unidade?: string } }) {
   const user = (await getSessionUser())!;
-  const perm = await permissoesDeVagas(user);
+  const [perm, permCand] = await Promise.all([permissoesDeVagas(user), permissoesDeCandidatos(user)]);
+  /* Quem só tem Candidatos cai direto na aba dele. */
+  if (!perm.ver && permCand.ver) redirect('/modulos/candidatos');
   if (!perm.ver) return <p className="text-sm text-ink-500">Você não tem acesso à Solicitação de Vagas.</p>;
 
   const [vagas, unidades] = await Promise.all([
@@ -37,12 +44,9 @@ export default async function VagasPage({ searchParams }: { searchParams: { visa
   return (
     <div className="space-y-4">
       <LargeTitle
-        title="Solicitação de Vagas"
+        title={TITULO_VAGAS_E_CANDIDATOS}
         subtitle="O gerente pede, o supervisor aprova em até 1 dia útil, o SGO envia ao RH e o RH devolve cada passo."
-        tabs={[
-          { label: 'Lista', icon: <List className="h-3.5 w-3.5" />, href: '/modulos/vagas', active: !painel, testId: 'visao-lista' },
-          { label: 'Painel', icon: <BarChart3 className="h-3.5 w-3.5" />, href: link({}), active: painel, testId: 'visao-painel' },
-        ]}
+        tabs={abasDeVagasECandidatos({ vagas: true, candidatos: permCand.ver }, painel ? 'painel' : 'vagas').map((a) => ({ label: a.label, icon: ICONE_DA_ABA[a.id], href: a.id === 'painel' ? link({}) : a.href, active: a.active, testId: a.testId }))}
         actions={perm.pedir ? <Link href="/modulos/vagas/nova" className="sgo-btn sgo-btn--primary" data-testid="nova-vaga"><Plus className="h-4 w-4" /> Nova vaga</Link> : undefined}
       />
 

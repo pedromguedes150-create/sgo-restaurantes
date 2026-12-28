@@ -132,6 +132,8 @@ export async function materializarPlanejado(
             offMode: v.offMode,
             sundayEveryWeeks: v.sundayEveryWeeks,
             sundayOfMonth: v.sundayOfMonth,
+            sundayRefDate: v.sundayRefDate,
+            rotationMask: v.rotationMask,
           }, date)
         : plannedStatus(v, date);
       linhas.push({ collaboratorId: c.id, unitId, date, status });

@@ -54,6 +54,7 @@ async function escalaVigente(collaboratorId: string, unitId: string): Promise<Es
   return {
     tipoNome: v.template?.name ?? null, ...ciclo,
     offMode: v.offMode, weeklyOffDay: v.weeklyOffDay, sundayOfMonth: v.sundayOfMonth,
+    sundayRefDate: v.sundayRefDate ? iso(v.sundayRefDate) : null, rotationMask: v.rotationMask,
     anchorDate: iso(v.anchorDate), startTime: v.startTime, breakTime: v.breakTime, endTime: v.endTime,
   };
 }
@@ -67,6 +68,9 @@ async function escalaPedida(input: EscalaInput): Promise<EscalaDescrita | null> 
     offMode: semanal ? (input.offMode ?? 'FIXED_WEEKLY') : 'CYCLE_ONLY',
     weeklyOffDay: semanal ? Number(input.weeklyOffDay ?? 0) : null,
     sundayOfMonth: semanal && input.offMode === 'FIXED_PLUS_SUNDAY' ? Number(input.sundayOfMonth ?? 1) : null,
+    ...(semanal && input.offMode === 'FIXED_PLUS_SUNDAY_ROTATION'
+      ? { sundayRefDate: input.sundayRefDate ?? null, rotationMask: input.rotationMask ?? null }
+      : {}),
     anchorDate: semanal ? null : input.anchorDate ?? null,
     startTime: input.startTime || null, breakTime: input.breakTime || null, endTime: input.endTime || null,
   };
@@ -77,7 +81,7 @@ function limparPedido(b: EscalaInput): EscalaInput {
   return {
     collaboratorId: String(b.collaboratorId ?? ''), unitId: String(b.unitId ?? ''), templateId: String(b.templateId ?? ''),
     startDate: String(b.startDate ?? ''), offMode: b.offMode, weeklyOffDay: b.weeklyOffDay ?? null,
-    sundayOfMonth: b.sundayOfMonth ?? null, anchorDate: b.anchorDate ?? null, shiftId: b.shiftId ?? null,
+    sundayOfMonth: b.sundayOfMonth ?? null, sundayRefDate: b.sundayRefDate ?? null, rotationMask: b.rotationMask ?? null, anchorDate: b.anchorDate ?? null, shiftId: b.shiftId ?? null,
     startTime: b.startTime ?? null, breakTime: b.breakTime ?? null, endTime: b.endTime ?? null,
   };
 }
@@ -246,7 +250,7 @@ export async function historicoDoColaborador(user: SessionUser, collaboratorId: 
   return {
     vigencias: vig.map((v) => ({
       id: v.id, unitName: v.unit.name, tipo: v.template?.name ?? 'Escala',
-      folga: resumoDaFolga(v.offMode, v.weeklyOffDay, v.sundayOfMonth),
+      folga: resumoDaFolga(v.offMode, v.weeklyOffDay, v.sundayOfMonth, { sundayRefDate: v.sundayRefDate, rotationMask: v.rotationMask }),
       horario: v.startTime && v.endTime ? `${v.startTime}–${v.endTime}` : null,
       de: iso(v.startDate), ate: v.endDate ? iso(v.endDate) : null,
     })),
