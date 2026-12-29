@@ -9,6 +9,11 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.259.0 — 2026-12-29
+- **Coleta de Óleo — Resumo do mês e PDF para a coletora.** A aba "Dashboard" virou "Resumo do mês": escolha o mês e veja tudo o que foi lançado nele (coletas, litros, valor total e valor médio por litro), por unidade, por coletora e por forma de recebimento, e cada coleta em lista com o total no rodapé. Filtros de unidade e de coletora.
+- **"Baixar PDF do mês"**: relatório pronto para enviar a quem faz a coleta — resumo, litros e valor por unidade e todas as coletas do mês, respeitando os filtros da tela.
+- Os últimos 6 meses continuam embaixo, agora em litros e reais; tocar numa coluna abre aquele mês.
+
 ## v1.258.0 — 2026-12-29
 
 ### Vagas: conferência contra o quadro da unidade e "Ainda precisa desta vaga?"

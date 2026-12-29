@@ -119,6 +119,8 @@ export const REGRAS: Record<string, RegraDeRota> = {
   '/api/metas/export': { modulo: 'METAS', exigir: 'ver' },
   // PDF de bonificações (v1.242.0): a rota ainda exige ver a rede (Admin/CEO/Supervisor), como a aba Apuração
   '/api/metas/apuracao/pdf': { modulo: 'METAS', exigir: 'ver' },
+  // v1.259.0 — PDF do mês da coleta de óleo: só leitura
+  '/api/oil/relatorio': { modulo: 'OIL', exigir: 'ver' },
   // Salvar a apuração do mês (v1.243.0): a lib ainda exige ADMIN/CEO
   '/api/metas/apuracao': { modulo: 'METAS', exigir: 'editar' },
   '/api/metas/nao-se-aplica': { modulo: 'METAS', exigir: 'editar' },

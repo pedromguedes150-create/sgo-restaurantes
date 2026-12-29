@@ -1271,7 +1271,8 @@ export const GUIDE: GuideSection[] = [
           'CONFERÊNCIA (v1.96.0): no "Histórico", toque na linha da coleta. Abre o lançamento e o recibo LADO A LADO — unidade, data, litros, quem lançou e quando, com a foto ao lado. É onde se vê que o papel diz 80 litros e o sistema diz 100. "Ampliar" abre a foto em tela cheia para ler o número escrito à mão.',
           'FILTROS do histórico: período (30/90 dias, 6 meses, 1 ano ou todo o histórico), unidade e responsável pelo lançamento. Nada é apagado — coleta antiga continua lá, basta ampliar o período.',
           'Coleta lançada ANTES desta regra aparece como "Sem foto" e o cartão de conferência explica o motivo. Não foi erro nem some do histórico; só não dá para conferir o que nunca foi anexado.',
-          'O "Dashboard" mostra litros e valor recebido por unidade, por forma de recebimento e a tendência mensal.',
+          'RESUMO DO MÊS (v1.259.0): a aba que era "Dashboard". Escolha o MÊS e veja tudo o que foi lançado nele — quantas coletas, litros, valor total e valor médio por litro —, por unidade, por coletora e por forma de recebimento, e a lista de cada coleta com o total no rodapé. Dá para filtrar por unidade e por coletora.',
+          '"Baixar PDF do mês" gera o relatório para mandar a quem faz a coleta: resumo, litros e valor por unidade e todas as coletas do mês, com os mesmos filtros da tela. Embaixo, os últimos 6 meses — tocar numa coluna abre aquele mês.',
         ],
       },
       {
