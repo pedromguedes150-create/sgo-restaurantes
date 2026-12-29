@@ -61,7 +61,7 @@ describe('quem faz o quê — a tabela exata', () => {
   const T: [StatusDaVaga, string[], string[]][] = [
     ['PENDENTE_APROVACAO', ['anexar', 'cancelar'], ['aprovar', 'devolver', 'cancelar', 'editar', 'excluir']],
     ['DEVOLVIDA', ['corrigir', 'anexar', 'cancelar'], ['cancelar', 'editar', 'excluir']],
-    ['APROVADA', ['anexar'], ['anexar', 'avaliarCurriculo', 'cancelar', 'editar', 'excluir']],
+    ['APROVADA', ['anexar', 'confirmar', 'pedirCancelamento'], ['anexar', 'avaliarCurriculo', 'cancelar', 'manter', 'editar', 'excluir']],
     ['CONCLUIDA', [], ['avaliarCurriculo', 'excluir']],
     ['CANCELADA', [], ['avaliarCurriculo', 'excluir']],
   ];

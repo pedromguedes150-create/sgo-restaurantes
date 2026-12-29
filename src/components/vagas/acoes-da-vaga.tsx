@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ban, Check, Paperclip, Pencil, RefreshCw, Send, Trash2, Undo2, X } from 'lucide-react';
+import { Ban, Check, Paperclip, Pencil, RefreshCw, Send, ShieldCheck, ThumbsUp, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SgoModal } from '@/components/sgo/sgo-modal';
@@ -22,9 +22,10 @@ async function chamar(id: string, corpo: Record<string, unknown> | FormData): Pr
   }
 }
 
-type Aberto = null | 'aprovar' | 'devolver' | 'cancelar' | 'excluir' | 'anexar';
+type Aberto = null | 'aprovar' | 'devolver' | 'cancelar' | 'excluir' | 'anexar' | 'pedirCancelamento';
 
-const TEXTO: Record<'devolver' | 'cancelar' | 'excluir', { titulo: string; rotulo: string; dica: string; botao: string }> = {
+const TEXTO: Record<'devolver' | 'cancelar' | 'excluir' | 'pedirCancelamento', { titulo: string; rotulo: string; dica: string; botao: string }> = {
+  pedirCancelamento: { titulo: 'Não preciso mais desta vaga', rotulo: 'Por que a vaga não é mais necessária?', dica: 'O pedido vai para o supervisor: é ele quem cancela ou mantém a vaga.', botao: 'Pedir o cancelamento' },
   devolver: { titulo: 'Devolver para ajuste', rotulo: 'O que o gerente precisa ajustar?', dica: 'O gerente recebe este texto e corrige a solicitação.', botao: 'Devolver' },
   cancelar: { titulo: 'Cancelar a solicitação', rotulo: 'Motivo do cancelamento', dica: 'Se a vaga já está no RH, o RH é avisado.', botao: 'Cancelar a vaga' },
   excluir: { titulo: 'Excluir das listas', rotulo: 'Motivo da exclusão', dica: 'A vaga some das listas e dos contadores; o registro continua guardado.', botao: 'Excluir' },
@@ -34,7 +35,7 @@ const TEXTO: Record<'devolver' | 'cancelar' | 'excluir', { titulo: string; rotul
  * Os botões do rodapé do detalhe. Quais aparecem vem de `acoesDaVaga` (a mesma
  * tabela que o servidor usa para recusar): a tela só deixa de oferecer.
  */
-export function AcoesDaVaga({ id, acoes, podeReenviar, noRh, aprovador }: { id: string; acoes: Acao[]; podeReenviar: boolean; noRh: boolean; aprovador: boolean }) {
+export function AcoesDaVaga({ id, acoes, podeReenviar, noRh, aprovador, testId = 'acoes-da-vaga' }: { id: string; acoes: Acao[]; podeReenviar: boolean; noRh: boolean; aprovador: boolean; testId?: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState<Aberto>(null);
   const [motivo, setMotivo] = useState('');
@@ -69,10 +70,13 @@ export function AcoesDaVaga({ id, acoes, podeReenviar, noRh, aprovador }: { id: 
   }
 
   if (acoes.length === 0 && !podeReenviar) return null;
-  const t = aberto === 'devolver' || aberto === 'cancelar' || aberto === 'excluir' ? TEXTO[aberto] : null;
+  const t = aberto === 'devolver' || aberto === 'cancelar' || aberto === 'excluir' || aberto === 'pedirCancelamento' ? TEXTO[aberto] : null;
 
   return (
-    <div className="flex flex-wrap gap-2 print:hidden" data-testid="acoes-da-vaga">
+    <div className="flex flex-wrap gap-2 print:hidden" data-testid={testId}>
+      {tem('confirmar') && <Button type="button" disabled={ocupado} onClick={() => void executar({ acao: 'confirmar' })} data-testid="acao-confirmar"><ThumbsUp className="h-4 w-4" /> Sim, ainda preciso</Button>}
+      {tem('pedirCancelamento') && <Button type="button" variant="outline" onClick={() => abrir('pedirCancelamento')} data-testid="acao-pedir-cancelamento"><Ban className="h-4 w-4" /> Não preciso mais</Button>}
+      {tem('manter') && <Button type="button" disabled={ocupado} onClick={() => void executar({ acao: 'manter' })} data-testid="acao-manter"><ShieldCheck className="h-4 w-4" /> Manter a vaga</Button>}
       {tem('aprovar') && <Button type="button" onClick={() => abrir('aprovar')} data-testid="acao-aprovar"><Check className="h-4 w-4" /> Aprovar</Button>}
       {tem('devolver') && <Button type="button" variant="outline" onClick={() => abrir('devolver')} data-testid="acao-devolver"><Undo2 className="h-4 w-4" /> Devolver</Button>}
       {tem('corrigir') && <Link href={`/modulos/vagas/${id}/editar`} className="sgo-btn sgo-btn--primary" data-testid="acao-corrigir"><Pencil className="h-4 w-4" /> Corrigir e reenviar</Link>}

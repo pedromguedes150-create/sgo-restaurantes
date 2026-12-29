@@ -5775,6 +5775,23 @@ model VagaSolicitacao {
   rhObservacao      String?
   /// Dia (AAAA-MM-DD) do último lembrete do prazo de 1 dia útil.
   lembreteEm        String?
+
+  /// VAGA × QUADRO (v1.258.0). Por que o gerente pediu acima do quadro ideal.
+  quadroJustificativa   String?
+  /// Quantas pessoas ACIMA do quadro o supervisor aceitou (ao aprovar ou ao
+  /// manter). Passando disso, a vaga volta para ele rever.
+  quadroRevisadoAcima   Int?
+  quadroRevisadoPorNome String?
+  quadroRevisadoEm      DateTime?
+
+  /// "AINDA PRECISA DESTA VAGA?" (v1.258.0) — a cada 30 dias no RH.
+  confirmacaoPedidaEm       DateTime?
+  confirmadaEm              DateTime?
+  /// Quando o supervisor foi avisado de que a pergunta ficou sem resposta.
+  confirmacaoAvisoEm        DateTime?
+  cancelamentoPedidoEm      DateTime?
+  cancelamentoPedidoPorNome String?
+  cancelamentoPedidoMotivo  String?
   updatedAt         DateTime  @updatedAt
 
   unit       Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)

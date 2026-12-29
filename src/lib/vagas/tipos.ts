@@ -1,4 +1,5 @@
 import type { StatusDaVaga } from '@/lib/vagas/regras';
+import type { SituacaoNoQuadro } from '@/lib/vagas/quadro';
 
 /** O que a tela e as regras puras leem de uma vaga (datas em ISO). Sem Prisma. */
 export interface PosicaoDTO {
@@ -82,4 +83,17 @@ export interface VagaDTO {
   posicoes: PosicaoDTO[];
   curriculos: CurriculoDTO[];
   eventos: EventoDTO[];
+  /* v1.258.0 — opcionais: os testes e as telas antigas montam a vaga sem eles. */
+  quadroJustificativa?: string | null;
+  quadroRevisadoAcima?: number | null;
+  quadroRevisadoPorNome?: string | null;
+  quadroRevisadoEm?: string | null;
+  confirmacaoPedidaEm?: string | null;
+  confirmadaEm?: string | null;
+  confirmacaoAvisoEm?: string | null;
+  cancelamentoPedidoEm?: string | null;
+  cancelamentoPedidoPorNome?: string | null;
+  cancelamentoPedidoMotivo?: string | null;
+  /** A vaga diante do quadro da unidade, calculada na leitura. Ausente = não foi possível ler ou a regra não se aplica. */
+  quadro?: SituacaoNoQuadro | null;
 }

@@ -1,3 +1,5 @@
+import { acimaSemDecisao } from '@/lib/vagas/quadro';
+import { cancelamentoPedido, perguntaAberta } from '@/lib/vagas/confirmacao';
 import type { VagaDTO } from '@/lib/vagas/tipos';
 import { curriculosDoGerente } from '@/lib/vagas/curriculo-situacao';
 
@@ -185,7 +187,7 @@ export const piorNivel = (as: Alerta[]): Nivel | null => (as.some((a) => a.nivel
 
 /* ───────────────────────── lista: filtros, cartões e ordem ───────────────────────── */
 
-export type Filtro = 'aguardando' | 'devolvidas' | 'no-rh' | 'atencao' | 'curriculos' | 'sem-curriculo' | 'encerradas' | 'todas';
+export type Filtro = 'aguardando' | 'devolvidas' | 'no-rh' | 'atencao' | 'curriculos' | 'sem-curriculo' | 'acima-do-quadro' | 'cancelamento-pedido' | 'encerradas' | 'todas';
 export const FILTROS: { value: Filtro; label: string }[] = [
   { value: 'aguardando', label: 'Aguardando aprovação' },
   { value: 'devolvidas', label: 'Devolvidas' },
@@ -193,6 +195,8 @@ export const FILTROS: { value: Filtro; label: string }[] = [
   { value: 'atencao', label: 'Precisam de atenção' },
   { value: 'curriculos', label: 'Currículos para avaliar' },
   { value: 'sem-curriculo', label: 'Sem currículo (CapacitaRH)' },
+  { value: 'acima-do-quadro', label: 'Acima do quadro' },
+  { value: 'cancelamento-pedido', label: 'Cancelamento pedido' },
   { value: 'encerradas', label: 'Concluídas / canceladas' },
   { value: 'todas', label: 'Todas' },
 ];
@@ -209,6 +213,8 @@ export function passaNoFiltro(v: VagaDTO, f: Filtro, agora: Date): boolean {
     case 'atencao': return alertasDaVaga(v, agora).length > 0;
     case 'curriculos': return aberta(v) && curriculosParaAvaliar(v) > 0;
     case 'sem-curriculo': return aberta(v) && semCurriculo(v);
+    case 'acima-do-quadro': return acimaSemDecisao(v, v.quadro?.acima ?? 0);
+    case 'cancelamento-pedido': return cancelamentoPedido(v);
     case 'encerradas': return !aberta(v);
     default: return true;
   }
@@ -326,6 +332,10 @@ export const EXPLICACAO_DO_EVENTO: Record<string, string> = {
   EXCLUIDA: 'A solicitação saiu das listas; o registro continua guardado.',
   EDITADA: 'O supervisor corrigiu a solicitação. A situação não muda.',
   LEMBRETE: 'O prazo de 1 dia útil passou e o supervisor foi lembrado.',
+  CONFIRMACAO_PEDIDA: 'A vaga está no RH há 30 dias sem candidato aprovado. O gerente diz se ainda precisa dela.',
+  CONFIRMADA: 'O gerente confirmou que ainda precisa. A pergunta volta em 30 dias.',
+  CANCELAMENTO_PEDIDO: 'O gerente não precisa mais da vaga. Quem cancela ou mantém é o supervisor.',
+  MANTIDA: 'O supervisor decidiu manter a vaga aberta.',
   CURRICULO_ANEXADO: 'Um currículo foi anexado à vaga.',
   CURRICULO_REMOVIDO: 'Um currículo foi retirado da vaga antes de ir ao RH.',
   CURRICULO_ENVIADO: 'O supervisor mandou o currículo novo ao RH.',
@@ -345,3 +355,22 @@ export const EXPLICACAO_DO_EVENTO: Record<string, string> = {
   RH_CANCELADA: 'O RH cancelou a vaga.',
 };
 export const explicacaoDoEvento = (tipo: string) => EXPLICACAO_DO_EVENTO[tipo] ?? (tipo.startsWith('RH_CV_') ? 'O RH atualizou a situação de um currículo desta vaga.' : '');
+
+/* ───────────────────────── v1.258.0 — quadro e confirmação na tela ───────────────────────── */
+
+/**
+ * As ações que a TELA oferece (o servidor aceita todas as de `acoesDaVaga`):
+ * "Sim, ainda preciso" só enquanto a pergunta está aberta; "Não preciso mais"
+ * só para quem não pode cancelar direto; "Manter" só quando há o que decidir.
+ */
+export function acoesVisiveis<T extends string>(acoes: T[], v: VagaDTO): T[] {
+  const pergunta = perguntaAberta(v);
+  const pedido = cancelamentoPedido(v);
+  const acima = acimaSemDecisao(v, v.quadro?.acima ?? 0);
+  return acoes.filter((a) => {
+    if (a === 'confirmar') return pergunta;
+    if (a === 'pedirCancelamento') return !pedido && !(acoes as string[]).includes('cancelar');
+    if (a === 'manter') return pedido || pergunta || acima;
+    return true;
+  });
+}
