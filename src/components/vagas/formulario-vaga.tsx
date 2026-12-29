@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, Paperclip, Plus, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { shortUnitName } from '@/lib/unit-name';
 import { CURRICULOS_POR_ENVIO, CURRICULO_MAX_BYTES, dataMinimaDaEdicao, ESCALAS, MOTIVOS, PESSOAS_MAX, validarVaga, normalizarVaga, type ErroDeCampo, type PessoaDaVaga } from '@/lib/vagas/regras';
 import type { Apoio } from '@/lib/vagas/dados';
 import type { VagaDTO } from '@/lib/vagas/tipos';
+import { explicacaoDoPedido, JUSTIFICATIVA_MIN, textoDaConta, type SituacaoNoQuadro } from '@/lib/vagas/quadro';
 
 /**
  * O FORMULÁRIO da vaga — o mesmo para pedir, corrigir a devolvida e editar
@@ -38,6 +39,25 @@ export function FormularioVaga({ modo, apoio, hoje, vaga, unidadeInicial }: { mo
   const [erros, setErros] = useState<ErroDeCampo[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  /* v1.258.0 — o pedido diante do quadro da unidade. O supervisor editando não justifica. */
+  const [justificativa, setJustificativa] = useState(vaga?.quadroJustificativa ?? '');
+  const [quadro, setQuadro] = useState<SituacaoNoQuadro | null>(null);
+  const confereQuadro = modo !== 'editar';
+  const cargosDoPedido = linhas.map((l) => l.cargo.trim()).filter((c) => c.length >= 2).join('|');
+  useEffect(() => {
+    if (!confereQuadro || !unitId || !cargosDoPedido) { setQuadro(null); return; }
+    let vivo = true;
+    /* Espera a digitação assentar; a conta é a do SERVIDOR (a mesma que ele usa para recusar). */
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/vagas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'conferirQuadro', unitId, vagaId: vaga?.id ?? null, pessoas: cargosDoPedido.split('|').map((cargo) => ({ cargo })) }) });
+        const j = await res.json().catch(() => ({}));
+        if (vivo) setQuadro(res.ok && j.quadro ? j.quadro : null);
+      } catch { if (vivo) setQuadro(null); }
+    }, 500);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [confereQuadro, unitId, cargosDoPedido, vaga?.id]);
+  const acima = quadro?.acima ?? 0;
 
   const pessoasDaUnidade = useMemo(() => apoio.colaboradores[unitId] ?? [], [apoio.colaboradores, unitId]);
   const dataMinima = modo === 'editar' ? dataMinimaDaEdicao(hoje, vaga?.inicioDesejado) : hoje;
@@ -56,10 +76,11 @@ export function FormularioVaga({ modo, apoio, hoje, vaga, unidadeInicial }: { mo
 
   async function enviar() {
     setErro(null);
-    const dados = normalizarVaga({ unitId, prioridade, pessoas: linhas });
+    const dados = normalizarVaga({ unitId, prioridade, pessoas: linhas, justificativa });
     const es = validarVaga(dados, { dataMinima });
     setErros(es);
     if (es.length) { setErro(es.length === 1 ? es[0].mensagem : `Faltam ${es.length} informações — veja os campos marcados.`); return; }
+    if (confereQuadro && acima > 0 && justificativa.trim().length < JUSTIFICATIVA_MIN) { setErro(`Este pedido passa do quadro da unidade em ${acima}. Escreva a justificativa (pelo menos ${JUSTIFICATIVA_MIN} letras).`); return; }
     setEnviando(true);
     try {
       const form = new FormData();
@@ -68,7 +89,8 @@ export function FormularioVaga({ modo, apoio, hoje, vaga, unidadeInicial }: { mo
       if (modo === 'nova') for (const a of arquivos) { form.append('curriculo', a.file); form.append('indicadoPor', a.indicadoPor); }
       const res = await fetch(modo === 'nova' ? '/api/vagas' : `/api/vagas/${vaga!.id}`, { method: 'POST', body: form });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setErros(Array.isArray(j.erros) ? j.erros : []); setErro(j.error ?? 'Não foi possível enviar.'); return; }
+      /* Outra vaga pode ter ocupado o espaço enquanto o formulário estava aberto: a tela relê o quadro. */
+      if (!res.ok) { if (j.codigo === 'ACIMA_DO_QUADRO' && j.quadro) setQuadro(j.quadro); setErros(Array.isArray(j.erros) ? j.erros : []); setErro(j.error ?? 'Não foi possível enviar.'); return; }
       router.push(`/modulos/vagas/${j.id ?? vaga?.id}`);
       router.refresh();
     } catch {
@@ -150,6 +172,26 @@ export function FormularioVaga({ modo, apoio, hoje, vaga, unidadeInicial }: { mo
       ))}
 
       <Button type="button" variant="outline" disabled={linhas.length >= PESSOAS_MAX} onClick={() => setLinhas((xs) => [...xs, vazia(hoje)])} data-testid="adicionar-pessoa"><Plus className="h-4 w-4" /> Adicionar pessoa</Button>
+
+      {confereQuadro && quadro && quadro.linhas.length > 0 && (
+        <section className={`sgo-panel sgo-panel--solid space-y-2 p-4 ${acima > 0 ? 'border-danger' : ''}`} data-testid="quadro-do-pedido">
+          <h2 className="text-sm font-bold text-ink-900">Quadro da unidade {acima > 0 ? <span className="text-danger">— este pedido passa do quadro em {acima}</span> : <span className="font-normal text-success">— dentro do quadro</span>}</h2>
+          <ul className="space-y-1 text-sm text-ink-900">
+            {quadro.linhas.map((l) => (
+              <li key={l.funcao} data-acima={l.acima > 0 ? 'sim' : 'nao'}>
+                <b>{l.label}:</b> cabe pedir <b>{l.cabe}</b>, você está pedindo {l.pedindo}. <span className="text-xs text-ink-500">{textoDaConta(l)}</span>
+              </li>
+            ))}
+          </ul>
+          {acima > 0 && (
+            <div>
+              <Label>Justificativa para pedir acima do quadro *</Label>
+              <textarea className={AREA} rows={3} placeholder="Explique ao supervisor por que a unidade precisa dessa pessoa além do quadro." value={justificativa} onChange={(e) => setJustificativa(e.target.value)} data-testid="justificativa-do-quadro" />
+              <p className="mt-1 text-xs text-ink-500">Pelo menos {JUSTIFICATIVA_MIN} letras. {explicacaoDoPedido(quadro).length > 0 ? 'O supervisor recebe o aviso "acima do quadro" e decide se mantém.' : ''}</p>
+            </div>
+          )}
+        </section>
+      )}
 
       {modo === 'nova' && (
         <section className="sgo-panel sgo-panel--solid space-y-3 p-4" data-testid="curriculos-da-vaga">

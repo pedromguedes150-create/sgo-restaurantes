@@ -5,6 +5,7 @@ import { codigoDaVaga } from '@/lib/vagas/regras';
 import { diaBR, duracao, foraDoPrazo } from '@/lib/vagas/acompanhamento';
 import { RESUMO_VAZIO, type ResumoDeVagasNoInicio } from '@/lib/vagas/inicio';
 import { aprovadoresDaUnidade, permissoesDeVagas } from '@/lib/vagas/dados';
+import { deveAvisarSupervisor, devePerguntar, diasAberta, DIAS_PARA_PERGUNTAR, DIAS_SEM_RESPOSTA, perguntaAberta } from '@/lib/vagas/confirmacao';
 import type { SessionUser } from '@/lib/auth/session';
 
 /**
@@ -41,6 +42,53 @@ export async function lembrarPrazoDoSupervisor(agora: Date = new Date()): Promis
 }
 
 /**
+ * "AINDA PRECISA DESTA VAGA?" (v1.258.0) — roda junto do lembrete (dia útil,
+ * 8h às 18h). Pergunta UMA vez ao gerente que pediu, quando a vaga está no RH
+ * há 30 dias sem candidato aprovado; três dias sem resposta, avisa o supervisor.
+ * Nada é cancelado aqui.
+ */
+export async function perguntarSeAindaPrecisa(agora: Date = new Date(), opts: { unitIds?: string[] } = {}): Promise<{ perguntadas: number; avisadas: number }> {
+  if (!horaDeLembrar(agora)) return { perguntadas: 0, avisadas: 0 };
+  const corte = new Date(agora.getTime() - DIAS_PARA_PERGUNTAR * 86_400_000);
+  const vagas = await prisma.vagaSolicitacao.findMany({
+    where: { status: 'APROVADA', excluidaEm: null, cancelamentoPedidoEm: null, decididoEm: { lte: corte }, ...(opts.unitIds ? { unitId: { in: opts.unitIds } } : {}) },
+    select: { id: true, number: true, unitId: true, cargoResumo: true, status: true, createdById: true, createdByName: true, decididoEm: true, confirmadaEm: true, confirmacaoPedidaEm: true, confirmacaoAvisoEm: true, cancelamentoPedidoEm: true, rhSituacao: true, unit: { select: { name: true } } },
+  });
+  let perguntadas = 0, avisadas = 0;
+  for (const v of vagas) {
+    const link = `/modulos/vagas/${v.id}`;
+    if (devePerguntar(v, agora)) {
+      /* A marca entra primeiro e com a condição: duas rodadas juntas não perguntam duas vezes. */
+      const r = await prisma.vagaSolicitacao.updateMany({ where: { id: v.id, status: 'APROVADA', confirmacaoPedidaEm: v.confirmacaoPedidaEm }, data: { confirmacaoPedidaEm: agora } });
+      if (r.count === 0) continue;
+      const dias = diasAberta(v, agora) ?? DIAS_PARA_PERGUNTAR;
+      await prisma.vagaEvento.create({ data: { vagaId: v.id, tipo: 'CONFIRMACAO_PEDIDA', origem: 'SGO', descricao: `Vaga aberta há ${dias} dias: o SGO perguntou ao gerente se ainda precisa dela.` } });
+      if (v.createdById) await notifyUsers([v.createdById], { title: 'Ainda precisa desta vaga?', body: `${codigoDaVaga(v.number)} · ${v.unit.name}: ${v.cargoResumo} está aberta há ${dias} dias. Confirme que ainda precisa ou diga que não precisa mais.`, link, module: 'VAGAS', nivel: 'IMPORTANTE' });
+      perguntadas++;
+      continue;
+    }
+    if (deveAvisarSupervisor(v, agora)) {
+      const r = await prisma.vagaSolicitacao.updateMany({ where: { id: v.id, status: 'APROVADA', confirmacaoAvisoEm: v.confirmacaoAvisoEm }, data: { confirmacaoAvisoEm: agora } });
+      if (r.count === 0) continue;
+      const ids = await aprovadoresDaUnidade(v.unitId);
+      if (ids.length) await notifyUsers(ids, { title: 'Vaga sem confirmação do gerente', body: `${codigoDaVaga(v.number)} · ${v.unit.name}: ${v.cargoResumo}. ${v.createdByName} não respondeu em ${DIAS_SEM_RESPOSTA} dias se ainda precisa da vaga. Mantenha ou cancele.`, link, module: 'VAGAS', nivel: 'IMPORTANTE' });
+      avisadas++;
+    }
+  }
+  return { perguntadas, avisadas };
+}
+
+/** As vagas do usuário com a pergunta dos 30 dias ainda sem resposta. */
+async function perguntasSemResposta(user: SessionUser, escopo: object): Promise<number> {
+  const vs = await prisma.vagaSolicitacao.findMany({
+    where: { ...escopo, status: 'APROVADA', createdById: user.id, cancelamentoPedidoEm: null, confirmacaoPedidaEm: { not: null } },
+    select: { status: true, decididoEm: true, confirmadaEm: true, confirmacaoPedidaEm: true, cancelamentoPedidoEm: true, rhSituacao: true },
+    take: 500,
+  });
+  return vs.filter((v) => perguntaAberta(v)).length;
+}
+
+/**
  * O número no menu, no alcance do usuário: para quem aprova, as que aguardam
  * aprovação + as que têm currículo para avaliar; para quem pede, as devolvidas.
  */
@@ -48,12 +96,15 @@ export async function pendenciasDeVagas(user: SessionUser): Promise<number> {
   const perm = await permissoesDeVagas(user);
   if (!perm.ver) return 0;
   const escopo = { excluidaEm: null, ...unitScopeWhere(user, 'unitId') };
-  const [aguardando, comCurriculo, devolvidas] = await Promise.all([
+  const [aguardando, comCurriculo, devolvidas, cancelamentos, perguntas] = await Promise.all([
     perm.aprovar ? prisma.vagaSolicitacao.count({ where: { ...escopo, status: 'PENDENTE_APROVACAO' } }) : 0,
     perm.aprovar ? prisma.vagaSolicitacao.count({ where: { ...escopo, status: 'APROVADA', curriculos: { some: { fluxo: 'AGUARDANDO_SUPERVISOR', removidoEm: null } } } }) : 0,
     perm.pedir ? prisma.vagaSolicitacao.count({ where: { ...escopo, status: 'DEVOLVIDA' } }) : 0,
+    /* v1.258.0 — pedido de cancelamento conta para quem aprova; pergunta sem resposta, para quem pediu. */
+    perm.aprovar ? prisma.vagaSolicitacao.count({ where: { ...escopo, status: 'APROVADA', cancelamentoPedidoEm: { not: null } } }) : 0,
+    perm.pedir ? perguntasSemResposta(user, escopo) : 0,
   ]);
-  return aguardando + comCurriculo + devolvidas;
+  return aguardando + comCurriculo + devolvidas + cancelamentos + perguntas;
 }
 
 /**

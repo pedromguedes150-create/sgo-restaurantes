@@ -71,6 +71,8 @@ export interface PessoaDaVaga {
 export interface DadosDaVaga {
   unitId: string;
   prioridade: string;
+  /** Por que pedir acima do quadro da unidade (v1.258.0). Só é lida quando o pedido passa do quadro. */
+  justificativa?: string | null;
   pessoas: PessoaDaVaga[];
 }
 
@@ -86,6 +88,7 @@ export function normalizarVaga(bruto: unknown): DadosDaVaga {
   return {
     unitId: limpo(b.unitId, 60),
     prioridade: b.prioridade === 'URGENTE' ? 'URGENTE' : 'NORMAL',
+    justificativa: longo(b.justificativa, 1000) || null,
     pessoas: pessoas.slice(0, PESSOAS_MAX + 1).map((p) => {
       const x = (p ?? {}) as Record<string, unknown>;
       return {
@@ -159,7 +162,9 @@ export function dataMinimaDaEdicao(hoje: string, inicioAtual: string | null | un
 
 /* ───────────────────────── quem faz o quê ───────────────────────── */
 
-export type Acao = 'aprovar' | 'devolver' | 'cancelar' | 'editar' | 'excluir' | 'corrigir' | 'anexar' | 'avaliarCurriculo';
+export type Acao = 'aprovar' | 'devolver' | 'cancelar' | 'editar' | 'excluir' | 'corrigir' | 'anexar' | 'avaliarCurriculo'
+  /* v1.258.0 — confirmação de 30 dias e vaga × quadro */
+  | 'confirmar' | 'pedirCancelamento' | 'manter';
 export interface Papel { dono: boolean; aprovador: boolean }
 
 /**
@@ -171,12 +176,12 @@ export function acoesDaVaga(status: StatusDaVaga, papel: Papel): Acao[] {
   if (papel.dono) {
     if (status === 'PENDENTE_APROVACAO') { out.add('anexar'); out.add('cancelar'); }
     if (status === 'DEVOLVIDA') { out.add('corrigir'); out.add('anexar'); out.add('cancelar'); }
-    if (status === 'APROVADA') out.add('anexar');
+    if (status === 'APROVADA') { out.add('anexar'); out.add('confirmar'); out.add('pedirCancelamento'); }
   }
   if (papel.aprovador) {
     if (status === 'PENDENTE_APROVACAO') for (const a of ['aprovar', 'devolver', 'cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
     if (status === 'DEVOLVIDA') for (const a of ['cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
-    if (status === 'APROVADA') for (const a of ['anexar', 'avaliarCurriculo', 'cancelar', 'editar', 'excluir'] as Acao[]) out.add(a);
+    if (status === 'APROVADA') for (const a of ['anexar', 'avaliarCurriculo', 'cancelar', 'manter', 'editar', 'excluir'] as Acao[]) out.add(a);
     /* v1.256.0 — currículo que ficou esperando o supervisor ainda vai ao RH (banco de talentos deles). */
     if (status === 'CONCLUIDA' || status === 'CANCELADA') { out.add('avaliarCurriculo'); out.add('excluir'); }
   }
@@ -257,6 +262,7 @@ export function contemCpf(texto: unknown): boolean {
 export const TIPO_MAX = 30;
 export const TIPOS_DE_EVENTO = [
   'CRIADA', 'REENVIADA', 'APROVADA', 'DEVOLVIDA', 'CANCELADA', 'EXCLUIDA', 'EDITADA', 'LEMBRETE',
+  'CONFIRMACAO_PEDIDA', 'CONFIRMADA', 'CANCELAMENTO_PEDIDO', 'MANTIDA',
   'CURRICULO_ANEXADO', 'CURRICULO_REMOVIDO', 'CURRICULO_ENVIADO', 'CURRICULO_RECUSADO',
   'RH_ENTREGUE', 'RH_ERRO', 'RH_REENVIO',
   'RH_RECEBIDA', 'RH_VAGA_NUMERADA', 'RH_EM_SELECAO', 'RH_CONSULTA_CADASTRAL', 'RH_ENTREVISTA_AGENDADA',

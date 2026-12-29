@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/ds/select';
 import { EmptyState } from '@/components/ui/ds/empty-state';
 import { Andamento, ComQuemEsta, Selo, TrilhaDeFases } from '@/components/vagas/andamento';
+import { acimaSemDecisao } from '@/lib/vagas/quadro';
+import { cancelamentoPedido, perguntaAberta } from '@/lib/vagas/confirmacao';
 import { shortUnitName } from '@/lib/unit-name';
 import { ROTULO_DO_MOTIVO, type Motivo } from '@/lib/vagas/regras';
 import { alertasDaVaga, caminhoDaVaga, cartoesDaLista, casaComABusca, curriculosParaAvaliar, diasEntre, FILTROS, filtroPadrao, ordenarVagas, passaNoFiltro, piorNivel, posicaoDaVaga, semCurriculo, type Filtro } from '@/lib/vagas/acompanhamento';
@@ -137,6 +139,9 @@ function CartaoDaVaga({ v, agora }: { v: VagaDTO; agora: Date }) {
       {/* A triagem dos currículos + abrir o detalhe ali mesmo. */}
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2">
         <span className="flex items-center gap-1 text-xs font-semibold text-ink-900"><FileText className="h-3.5 w-3.5 text-ink-400" aria-hidden /> Currículos:</span>
+        {acimaSemDecisao(v, v.quadro?.acima ?? 0) && <Selo tom="danger" testId="selo-acima-do-quadro">Acima do quadro em {v.quadro?.acima}</Selo>}
+        {cancelamentoPedido(v) && <Selo tom="danger" testId="selo-cancelamento-pedido">Cancelamento pedido</Selo>}
+        {perguntaAberta(v) && <Selo tom="warning" testId="selo-ainda-precisa">Ainda precisa?</Selo>}
         {semCurriculo(v) && <Selo tom="neutral" testId="selo-sem-curriculo">Sem currículo · CapacitaRH</Selo>}
         {triagem.map((t) => <Selo key={t.rotulo} tom={t.tom} testId="selo-da-triagem">{t.n} {t.rotulo}</Selo>)}
         <span className="ml-auto flex flex-wrap items-center gap-2">

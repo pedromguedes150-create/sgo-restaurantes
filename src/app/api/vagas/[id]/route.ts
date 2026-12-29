@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
 import { requestContext } from '@/lib/auth/service';
 import { guardaDaRota } from '@/lib/permissions/guarda-rota-api';
-import { anexarCurriculos, aprovarVaga, avaliarCurriculo, cancelarVaga, corrigirVaga, devolverVaga, editarVaga, excluirVaga, reenviarAoRh, removerCurriculo } from '@/lib/vagas/acoes';
+import { confirmarVaga, manterVaga, pedirCancelamentoDaVaga, anexarCurriculos, aprovarVaga, avaliarCurriculo, cancelarVaga, corrigirVaga, devolverVaga, editarVaga, excluirVaga, reenviarAoRh, removerCurriculo } from '@/lib/vagas/acoes';
 import { lerCorpo } from '@/lib/vagas/formulario-http';
 
 export const dynamic = 'force-dynamic';
@@ -31,12 +31,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       case 'corrigir': r = await corrigirVaga(user, id, d, ctx); break;
       case 'editar': r = await editarVaga(user, id, d, ctx); break;
       case 'reenviar': r = await reenviarAoRh(user, id, ctx); break;
+      case 'confirmar': r = await confirmarVaga(user, id, ctx); break;
+      case 'pedirCancelamento': r = await pedirCancelamentoDaVaga(user, id, d.motivo, ctx); break;
+      case 'manter': r = await manterVaga(user, id, ctx); break;
       case 'anexar': r = await anexarCurriculos(user, id, corpo.arquivos, ctx); break;
       case 'removerCurriculo': r = await removerCurriculo(user, id, String(d.curriculoId ?? ''), ctx); break;
       case 'avaliarCurriculo': r = await avaliarCurriculo(user, id, String(d.curriculoId ?? ''), { enviar: d.enviar === true, motivo: d.motivo, observacao: d.observacao }, ctx); break;
       default: return NextResponse.json({ error: 'Ação desconhecida' }, { status: 400 });
     }
-    if (!r.ok) return NextResponse.json({ error: r.error, erros: r.erros }, { status: r.status });
+    if (!r.ok) return NextResponse.json({ error: r.error, erros: r.erros, codigo: r.codigo, quadro: r.quadro }, { status: r.status });
     return NextResponse.json(r);
   } catch (e) {
     console.error('[vagas] falha na ação:', e);

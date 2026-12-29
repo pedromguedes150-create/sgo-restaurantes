@@ -9,6 +9,15 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.258.0 — 2026-12-29
+
+### Vagas: conferência contra o quadro da unidade e "Ainda precisa desta vaga?"
+- **Vaga × quadro**: ao pedir, o formulário mostra quantas pessoas ainda cabem em cada função do Quadro Ideal da unidade (quadro ideal − ativos, contando quem está em aviso como vaga aberta − pessoas já pedidas em vagas abertas mais antigas). Acima do quadro, só com justificativa; o supervisor é avisado e decide — aprovar já vale como manter, e há o botão "Manter a vaga". Nada é cancelado sozinho.
+- Lista com os selos "Acima do quadro em N", "Cancelamento pedido" e "Ainda precisa?" e os filtros "Acima do quadro" e "Cancelamento pedido".
+- **Confirmação de 30 dias**: vaga no RH há 30 dias sem candidato aprovado, o SGO pergunta ao gerente que pediu. "Sim, ainda preciso" renova por 30 dias; "Não preciso mais" pede o cancelamento ao supervisor, que cancela ou mantém. Três dias sem resposta, o supervisor é avisado.
+- Unidade sem quadro ideal, função sem número e cargo fora do quadro ficam livres, como antes.
+- Migração aditiva: dez colunas opcionais em `vaga_solicitacoes`.
+
 ## v1.257.0 — 2026-12-28
 
 ### Escala do colaborador: 5x2 com domingo em rodízio

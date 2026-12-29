@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma';
 import { canAccessUnit, unitScopeWhere } from '@/lib/scope/unit-scope';
 import { ALL_ROLES, effectivePermissions, isFullAccess, permissoesEfetivasDoRequest } from '@/lib/permissions';
 import { codigoDaVaga, type Papel, type StatusDaVaga } from '@/lib/vagas/regras';
+import { situacoesNoQuadro } from '@/lib/vagas/quadro-dados';
 import type { CurriculoDTO, EventoDTO, PosicaoDTO, VagaDTO } from '@/lib/vagas/tipos';
 import type { SessionUser } from '@/lib/auth/session';
 import type { Prisma, Role } from '@prisma/client';
@@ -77,6 +78,9 @@ export function paraDTO(v: Linha): VagaDTO {
     rhEnvioAcao: v.rhEnvioAcao, rhEnvioSituacao: v.rhEnvioSituacao, rhEnvioMotivo: v.rhEnvioMotivo, rhEnviadoEm: iso(v.rhEnviadoEm), rhChegouEm: iso(v.rhChegouEm),
     codigoRh: v.codigoRh, rhSituacao: v.rhSituacao, rhSituacaoEm: iso(v.rhSituacaoEm), rhCandidato: v.rhCandidato, rhObservacao: v.rhObservacao,
     posicoes, curriculos, eventos,
+    quadroJustificativa: v.quadroJustificativa, quadroRevisadoAcima: v.quadroRevisadoAcima, quadroRevisadoPorNome: v.quadroRevisadoPorNome, quadroRevisadoEm: iso(v.quadroRevisadoEm),
+    confirmacaoPedidaEm: iso(v.confirmacaoPedidaEm), confirmadaEm: iso(v.confirmadaEm), confirmacaoAvisoEm: iso(v.confirmacaoAvisoEm),
+    cancelamentoPedidoEm: iso(v.cancelamentoPedidoEm), cancelamentoPedidoPorNome: v.cancelamentoPedidoPorNome, cancelamentoPedidoMotivo: v.cancelamentoPedidoMotivo,
   };
 }
 
@@ -90,13 +94,25 @@ export async function listarVagas(user: SessionUser): Promise<VagaDTO[]> {
     orderBy: { createdAt: 'desc' },
     take: LIMITE_DA_LISTA,
   });
-  return linhas.map(paraDTO);
+  return comQuadro(linhas.map(paraDTO));
+}
+
+/**
+ * Acrescenta a situação de cada vaga ABERTA no quadro da unidade. Falha ao ler
+ * o quadro não derruba a lista: só tira o selo.
+ */
+async function comQuadro(vagas: VagaDTO[]): Promise<VagaDTO[]> {
+  const abertas = vagas.filter((v) => v.status === 'PENDENTE_APROVACAO' || v.status === 'DEVOLVIDA' || v.status === 'APROVADA');
+  if (abertas.length === 0) return vagas;
+  const mapa = await situacoesNoQuadro(abertas.map((v) => v.unitId)).catch(() => null);
+  if (!mapa) return vagas;
+  return vagas.map((v) => (mapa[v.id] ? { ...v, quadro: mapa[v.id] } : v));
 }
 
 /** Uma vaga, se estiver no alcance do usuário. Excluída some também por URL. */
 export async function getVaga(user: SessionUser, id: string): Promise<VagaDTO | null> {
   const v = await prisma.vagaSolicitacao.findFirst({ where: { id, excluidaEm: null, ...unitScopeWhere(user, 'unitId') }, include: INCLUIR });
-  return v ? paraDTO(v) : null;
+  return v ? (await comQuadro([paraDTO(v)]))[0] : null;
 }
 
 export async function carregarVaga(id: string) {

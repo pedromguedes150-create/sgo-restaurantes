@@ -8,7 +8,9 @@ import { AcoesDaVaga, AcoesDoCurriculo } from '@/components/vagas/acoes-da-vaga'
 import { SelosDeAlerta } from '@/components/vagas/andamento';
 import { getVaga, papelNaVaga, permissoesDeVagas } from '@/lib/vagas/dados';
 import { acoesDaVaga, ROTULO_DO_MOTIVO, ROTULO_DO_STATUS, type Motivo } from '@/lib/vagas/regras';
-import { alertasDaVaga, caminhoDaVaga, duracao, explicacaoDoEvento, foraDoPrazo, posicaoDaVaga, semCurriculo } from '@/lib/vagas/acompanhamento';
+import { acoesVisiveis, alertasDaVaga, caminhoDaVaga, duracao, explicacaoDoEvento, foraDoPrazo, posicaoDaVaga, semCurriculo } from '@/lib/vagas/acompanhamento';
+import { acimaSemDecisao, rotuloNoQuadro, textoDaConta } from '@/lib/vagas/quadro';
+import { cancelamentoPedido, diasAberta, perguntaAberta } from '@/lib/vagas/confirmacao';
 import { resumoDosCurriculos, seloDoCurriculo } from '@/lib/vagas/curriculo-situacao';
 import { quemTrouxe } from '@/lib/vagas/painel';
 import { shortUnitName } from '@/lib/unit-name';
@@ -33,7 +35,16 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
   const candidatos = v.status === 'APROVADA' || v.status === 'CONCLUIDA' ? await candidatosDaVagaNoRh(user, v.unitId, sgoVagaId(v.number)) : null;
   const agora = new Date();
   const papel = papelNaVaga(user, perm, v.unitId);
-  const acoes = acoesDaVaga(v.status, papel);
+  const todas = acoesDaVaga(v.status, papel);
+  /* v1.258.0 — as respostas da confirmação e do quadro moram nas faixas do topo; o rodapé fica com o resto. */
+  const NA_FAIXA = ['confirmar', 'pedirCancelamento', 'manter'];
+  const visiveis = acoesVisiveis(todas, v);
+  const acoes = visiveis.filter((a) => !NA_FAIXA.includes(a));
+  const daConfirmacao = visiveis.filter((a) => a === 'confirmar' || a === 'pedirCancelamento' || (a === 'manter' && (perguntaAberta(v) || cancelamentoPedido(v))));
+  const doQuadro = visiveis.filter((a) => a === 'manter' && !perguntaAberta(v) && !cancelamentoPedido(v));
+  const pergunta = perguntaAberta(v);
+  const pedido = cancelamentoPedido(v);
+  const acimaAberto = acimaSemDecisao(v, v.quadro?.acima ?? 0);
   const pos = posicaoDaVaga(v);
   const alertas = alertasDaVaga(v, agora);
   const { passos, notas } = caminhoDaVaga(v);
@@ -64,6 +75,33 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
           {v.rhCandidato && <> Candidato: <b>{v.rhCandidato}</b>.</>}
           {v.rhObservacao && <> {v.rhObservacao}</>}
         </p>
+      )}
+      {/* ── v1.258.0: "Ainda precisa desta vaga?" e o pedido de cancelamento ── */}
+      {pedido && (
+        <div className="space-y-2 rounded-card border border-danger bg-danger-bg p-3 text-sm text-ink-900" data-testid="faixa-cancelamento-pedido">
+          <p><b>{v.cancelamentoPedidoPorNome ?? 'O gerente'} pediu o cancelamento</b>{v.cancelamentoPedidoEm ? ` em ${dataHora(v.cancelamentoPedidoEm)}` : ''}: {v.cancelamentoPedidoMotivo}</p>
+          {papel.aprovador ? <p className="text-xs text-ink-700">Cancele a vaga (botão no fim da página) ou mantenha-a aberta.</p> : <p className="text-xs text-ink-700">Aguardando o supervisor cancelar ou manter a vaga.</p>}
+          <AcoesDaVaga id={v.id} acoes={daConfirmacao} podeReenviar={false} noRh aprovador={papel.aprovador} testId="acoes-da-confirmacao" />
+        </div>
+      )}
+      {pergunta && !pedido && (
+        <div className="space-y-2 rounded-card border border-warning bg-warning-bg p-3 text-sm text-ink-900" data-testid="faixa-ainda-precisa">
+          <p><b>Ainda precisa desta vaga?</b> Aberta há {diasAberta(v, agora) ?? '—'} dias, ainda sem candidato aprovado.</p>
+          <p className="text-xs text-ink-700">{papel.dono ? `"Sim, ainda preciso" mantém a vaga e a pergunta volta em 30 dias.${daConfirmacao.includes('pedirCancelamento') ? ' "Não preciso mais" pede o cancelamento ao supervisor.' : ''}` : 'O gerente que pediu ainda não respondeu. Mantenha a vaga ou cancele.'}</p>
+          <AcoesDaVaga id={v.id} acoes={daConfirmacao} podeReenviar={false} noRh aprovador={papel.aprovador} testId="acoes-da-confirmacao" />
+        </div>
+      )}
+
+      {/* ── v1.258.0: a vaga diante do quadro da unidade ── */}
+      {v.quadro && v.quadro.linhas.length > 0 && (
+        <div className={`space-y-1 rounded-card border p-3 text-sm text-ink-900 ${v.quadro.acima > 0 ? (acimaAberto ? 'border-danger bg-danger-bg' : 'border-warning bg-warning-bg') : 'border-line bg-sunken'}`} data-testid="faixa-quadro">
+          <p><b>{rotuloNoQuadro(v.quadro)}</b>{v.quadro.acima > 0 && !acimaAberto && v.quadroRevisadoPorNome ? <> — o supervisor manteve ({v.quadroRevisadoPorNome}{v.quadroRevisadoEm ? `, ${dataHora(v.quadroRevisadoEm)}` : ''}).</> : null}{acimaAberto ? ' — aguardando o supervisor manter ou cancelar.' : null}</p>
+          <ul className="text-xs text-ink-700">
+            {v.quadro.linhas.map((l) => <li key={l.funcao}><b>{l.label}:</b> pede {l.pedindo}, cabe{l.cabe === 1 ? '' : 'm'} {l.cabe} · {textoDaConta(l)}</li>)}
+          </ul>
+          {v.quadroJustificativa && v.quadro.acima > 0 && <p className="whitespace-pre-line"><span className="text-ink-500">Justificativa do gerente: </span>{v.quadroJustificativa}</p>}
+          {doQuadro.length > 0 && <AcoesDaVaga id={v.id} acoes={doQuadro} podeReenviar={false} noRh aprovador={papel.aprovador} testId="acoes-do-quadro" />}
+        </div>
       )}
       <SelosDeAlerta alertas={alertas} />
 
@@ -147,7 +185,7 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
                     <StatusBadge tone={s.tom} dot>{s.rotulo}</StatusBadge>
                     {s.quando && <span className="text-xs text-ink-500">{dia(s.quando)}</span>}
                     <AcoesDoCurriculo vagaId={v.id} curriculoId={c.id} nome={c.nomeArquivo}
-                      podeAvaliar={acoes.includes('avaliarCurriculo') && c.fluxo === 'AGUARDANDO_SUPERVISOR'}
+                      podeAvaliar={todas.includes('avaliarCurriculo') && c.fluxo === 'AGUARDANDO_SUPERVISOR'}
                       podeRemover={(papel.dono || papel.aprovador) && (antesDaAprovacao || c.fluxo === 'AGUARDANDO_SUPERVISOR')} />
                   </span>
                 </li>

@@ -10,6 +10,9 @@ import {
 import { diaBR } from '@/lib/vagas/acompanhamento';
 import { aprovadoresDaUnidade, papelNaVaga, permissoesDeVagas } from '@/lib/vagas/dados';
 import { apagarArquivo, ArquivoInvalido, guardarCurriculoDaVaga, type ArquivoGuardado } from '@/lib/vagas/arquivo';
+import { conferirPedidoNoQuadro, situacoesNoQuadro } from '@/lib/vagas/quadro-dados';
+import { explicacaoDoPedido, faltaJustificar, JUSTIFICATIVA_MIN, SEM_QUADRO, type SituacaoNoQuadro } from '@/lib/vagas/quadro';
+import { cancelamentoPedido, perguntaAberta } from '@/lib/vagas/confirmacao';
 import type { SessionUser } from '@/lib/auth/session';
 import type { Prisma } from '@prisma/client';
 
@@ -21,11 +24,36 @@ import type { Prisma } from '@prisma/client';
  */
 
 type Ctx = { ip?: string | null; userAgent?: string | null };
-export type Resultado<T = object> = ({ ok: true; id: string } & T) | { ok: false; status: 400 | 403 | 404 | 409; error: string; erros?: ErroDeCampo[] };
+export type Resultado<T = object> = ({ ok: true; id: string } & T) | { ok: false; status: 400 | 403 | 404 | 409; error: string; erros?: ErroDeCampo[]; codigo?: 'ACIMA_DO_QUADRO'; quadro?: SituacaoNoQuadro };
 export interface ArquivoEnviado { file: File; indicadoPor: string | null }
 
 const link = (id: string) => `/modulos/vagas/${id}`;
 const nega = (status: 400 | 403 | 404 | 409, error: string, erros?: ErroDeCampo[]) => ({ ok: false as const, status, error, erros });
+
+/**
+ * VAGA × QUADRO (v1.258.0): o pedido acima do quadro da unidade só entra com
+ * justificativa. A conta é refeita AQUI, na hora de gravar — outra vaga pode
+ * ter ocupado o espaço enquanto o formulário estava aberto. Falha ao ler o
+ * quadro não trava o pedido (a regra só vale com o quadro lido).
+ */
+async function conferirQuadro(d: DadosDaVaga, vagaId?: string | null): Promise<{ ok: true; situacao: SituacaoNoQuadro } | { ok: false; erro: Extract<Resultado, { ok: false }> }> {
+  const situacao = await conferirPedidoNoQuadro(d.unitId, d.pessoas.map((p) => p.cargo), vagaId).catch(() => SEM_QUADRO);
+  if (faltaJustificar(situacao, d.justificativa)) {
+    return { ok: false, erro: { ok: false, status: 409, codigo: 'ACIMA_DO_QUADRO', quadro: situacao, error: `Este pedido passa do quadro da unidade em ${situacao.acima}. ${explicacaoDoPedido(situacao).join(' ')} Para pedir assim mesmo, escreva a justificativa (pelo menos ${JUSTIFICATIVA_MIN} letras).` } };
+  }
+  return { ok: true, situacao };
+}
+const textoDoQuadro = (s: SituacaoNoQuadro, justificativa: string | null | undefined) => (s.acima > 0 ? ` ACIMA DO QUADRO em ${s.acima}. Justificativa: ${String(justificativa ?? '').trim()}` : '');
+
+/** Só o que o servidor confere antes de gravar (a tela chama enquanto o gerente preenche). */
+export async function conferirVagaNoQuadro(user: SessionUser, bruto: unknown, vagaId?: string | null): Promise<{ ok: true; quadro: SituacaoNoQuadro } | { ok: false; status: 403; error: string }> {
+  const perm = await permissoesDeVagas(user);
+  const d = normalizarVaga(bruto);
+  if (!user.seesAllUnits && user.unitIds.length === 1) d.unitId = user.unitIds[0];
+  if ((!perm.pedir && !perm.aprovar) || !d.unitId || !canAccessUnit(user, d.unitId)) return { ok: false, status: 403, error: 'Sem permissão.' };
+  const quadro = await conferirPedidoNoQuadro(d.unitId, d.pessoas.map((p) => p.cargo).filter(Boolean), vagaId).catch(() => SEM_QUADRO);
+  return { ok: true, quadro };
+}
 
 type Tx = Prisma.TransactionClient;
 async function evento(tx: Tx | typeof prisma, vagaId: string, tipo: string, descricao: string, user: SessionUser | null, dados?: Prisma.InputJsonValue) {
@@ -96,21 +124,24 @@ export async function criarVaga(user: SessionUser, bruto: unknown, arquivos: Arq
   const unidade = await prisma.unit.findFirst({ where: { id: d.unitId, active: true }, select: { id: true, name: true } });
   if (!unidade) return nega(400, 'Unidade inválida.');
   d.pessoas = await conferirPessoas(d.unitId, d.pessoas);
+  const q = await conferirQuadro(d);
+  if (!q.ok) return q.erro;
+  const acima = q.situacao.acima;
 
   const g = await guardarTodos(arquivos, d.unitId);
   if (!g.ok) return nega(400, g.error);
 
   const v = await prisma.$transaction(async (tx) => {
-    const criada = await tx.vagaSolicitacao.create({ data: { unitId: d.unitId, ...colunas(d), status: 'PENDENTE_APROVACAO', createdById: user.id, createdByName: user.name } });
+    const criada = await tx.vagaSolicitacao.create({ data: { unitId: d.unitId, ...colunas(d), status: 'PENDENTE_APROVACAO', createdById: user.id, createdByName: user.name, quadroJustificativa: acima > 0 ? d.justificativa ?? null : null } });
     await tx.vagaPosicao.createMany({ data: linhasDasPessoas(criada.id, d.pessoas) });
     if (g.guardados.length) await tx.vagaCurriculo.createMany({ data: g.guardados.map((a) => ({ vagaId: criada.id, path: a.path, nomeArquivo: a.nomeArquivo, mime: a.mime, tamanho: a.tamanho, indicadoPor: a.indicadoPor, enviadoPorId: user.id, enviadoPorNome: user.name })) });
-    await evento(tx, criada.id, 'CRIADA', `Solicitação enviada ao supervisor: ${criada.cargoResumo}${g.guardados.length ? ` · ${g.guardados.length} currículo(s)` : ''}.`, user);
+    await evento(tx, criada.id, 'CRIADA', `Solicitação enviada ao supervisor: ${criada.cargoResumo}${g.guardados.length ? ` · ${g.guardados.length} currículo(s)` : ''}.${textoDoQuadro(q.situacao, d.justificativa)}`, user);
     return criada;
   }).catch(async (e) => { for (const a of g.guardados) await apagarArquivo(a.path); throw e; });
 
   const codigo = codigoDaVaga(v.number);
-  await audit({ userId: user.id, unitId: d.unitId, action: 'VAGA_CRIADA', module: 'VAGAS', entity: 'vaga', entityId: v.id, metadata: { codigo, pessoas: d.pessoas.length, prioridade: d.prioridade, curriculos: g.guardados.length }, ...ctx });
-  await avisar(await aprovadoresDaUnidade(d.unitId), user.id, { id: v.id, alta: d.prioridade === 'URGENTE', title: `Vaga para aprovar${d.prioridade === 'URGENTE' ? ' — URGENTE' : ''}`, body: `${codigo} · ${unidade.name}: ${v.cargoResumo}. Pedido por ${user.name}. Prazo: 1 dia útil.` });
+  await audit({ userId: user.id, unitId: d.unitId, action: 'VAGA_CRIADA', module: 'VAGAS', entity: 'vaga', entityId: v.id, metadata: { codigo, pessoas: d.pessoas.length, prioridade: d.prioridade, curriculos: g.guardados.length, acimaDoQuadro: acima }, ...ctx });
+  await avisar(await aprovadoresDaUnidade(d.unitId), user.id, { id: v.id, alta: d.prioridade === 'URGENTE', title: `Vaga para aprovar${d.prioridade === 'URGENTE' ? ' — URGENTE' : ''}`, body: `${codigo} · ${unidade.name}: ${v.cargoResumo}. Pedido por ${user.name}. Prazo: 1 dia útil.${acima > 0 ? ` ACIMA DO QUADRO em ${acima}.` : ''}` });
   return { ok: true, id: v.id, codigo };
 }
 
@@ -123,12 +154,14 @@ export async function corrigirVaga(user: SessionUser, id: string, bruto: unknown
   const erros = validarVaga(d, { dataMinima: diaBR(new Date()) });
   if (erros.length) return nega(400, erros[0].mensagem, erros);
   d.pessoas = await conferirPessoas(d.unitId, d.pessoas);
+  const q = await conferirQuadro(d, id);
+  if (!q.ok) return q.erro;
   await prisma.$transaction(async (tx) => {
-    const r = await tx.vagaSolicitacao.updateMany({ where: { id, status: 'DEVOLVIDA' }, data: { ...colunas(d), status: 'PENDENTE_APROVACAO', enviadoParaAprovacaoEm: new Date(), lembreteEm: null } });
+    const r = await tx.vagaSolicitacao.updateMany({ where: { id, status: 'DEVOLVIDA' }, data: { ...colunas(d), status: 'PENDENTE_APROVACAO', enviadoParaAprovacaoEm: new Date(), lembreteEm: null, quadroJustificativa: q.situacao.acima > 0 ? d.justificativa ?? null : null, quadroRevisadoAcima: null, quadroRevisadoPorNome: null, quadroRevisadoEm: null } });
     if (r.count === 0) throw new Error('ESTADO');
     await tx.vagaPosicao.deleteMany({ where: { vagaId: id } });
     await tx.vagaPosicao.createMany({ data: linhasDasPessoas(id, d.pessoas) });
-    await evento(tx, id, 'REENVIADA', 'Corrigida pelo gerente e reenviada ao supervisor.', user);
+    await evento(tx, id, 'REENVIADA', `Corrigida pelo gerente e reenviada ao supervisor.${textoDoQuadro(q.situacao, d.justificativa)}`, user);
   });
   await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_REENVIADA', module: 'VAGAS', entity: 'vaga', entityId: id, ...ctx });
   await avisar(await aprovadoresDaUnidade(p.v.unitId), user.id, { id, alta: d.prioridade === 'URGENTE', title: 'Vaga corrigida para aprovar', body: `${codigoDaVaga(p.v.number)}: ${resumoDosCargos(d.pessoas)}. Corrigida por ${user.name}.` });
@@ -141,12 +174,13 @@ export async function aprovarVaga(user: SessionUser, id: string, ctx: Ctx = {}):
   const p = await porta(user, id, 'aprovar');
   if (!p.ok) return p.erro;
   const agora = new Date();
+  const acima = (await situacoesNoQuadro([p.v.unitId]).catch(() => ({} as Record<string, SituacaoNoQuadro>)))[id]?.acima ?? 0;
   const r = await prisma.vagaSolicitacao.updateMany({
     where: { id, status: 'PENDENTE_APROVACAO' },
-    data: { status: 'APROVADA', decididoPorId: user.id, decididoPorNome: user.name, decididoEm: agora, motivoDevolucao: null, rhEnvioAcao: 'criar', rhEnvioSituacao: 'NA_FILA', rhEnvioTentativas: 0, rhEnvioHttp: null, rhEnvioMotivo: null, rhEnvioProximaEm: agora },
+    data: { status: 'APROVADA', decididoPorId: user.id, decididoPorNome: user.name, decididoEm: agora, motivoDevolucao: null, ...(acima > 0 ? { quadroRevisadoAcima: acima, quadroRevisadoPorNome: user.name, quadroRevisadoEm: agora } : {}), rhEnvioAcao: 'criar', rhEnvioSituacao: 'NA_FILA', rhEnvioTentativas: 0, rhEnvioHttp: null, rhEnvioMotivo: null, rhEnvioProximaEm: agora },
   });
   if (r.count === 0) return nega(409, 'Esta vaga já foi decidida.');
-  await evento(prisma, id, 'APROVADA', 'Aprovada pelo supervisor. Na fila de envio ao RH.', user);
+  await evento(prisma, id, 'APROVADA', `Aprovada pelo supervisor${acima > 0 ? ` sabendo que está acima do quadro em ${acima}` : ''}. Na fila de envio ao RH.`, user);
   await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_APROVADA', module: 'VAGAS', entity: 'vaga', entityId: id, ...ctx });
   await avisar([p.v.createdById], user.id, { id, title: 'Vaga aprovada', body: `${codigoDaVaga(p.v.number)} (${p.v.cargoResumo}) foi aprovada por ${user.name} e está indo para o RH.` });
   return { ok: true, id };
@@ -229,6 +263,59 @@ export async function editarVaga(user: SessionUser, id: string, bruto: unknown, 
   await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_EDITADA', module: 'VAGAS', entity: 'vaga', entityId: id, metadata: { difs, avisaRh: noRh }, ...ctx });
   await avisar([p.v.createdById], user.id, { id, title: 'Vaga editada pelo supervisor', body: `${codigoDaVaga(p.v.number)}: ${difs.slice(0, 3).join(' · ')}${difs.length > 3 ? ` (+${difs.length - 3})` : ''}` });
   return { ok: true, id, mudou: true };
+}
+
+/* ───────────────────────── confirmação de 30 dias e "manter" (v1.258.0) ───────────────────────── */
+
+/** "Sim, ainda preciso": zera a pergunta; ela volta em 30 dias. */
+export async function confirmarVaga(user: SessionUser, id: string, ctx: Ctx = {}): Promise<Resultado> {
+  const p = await porta(user, id, 'confirmar');
+  if (!p.ok) return p.erro;
+  if (cancelamentoPedido(p.v)) return nega(409, 'O cancelamento desta vaga já foi pedido ao supervisor.');
+  const agora = new Date();
+  const r = await prisma.vagaSolicitacao.updateMany({ where: { id, status: 'APROVADA', cancelamentoPedidoEm: null }, data: { confirmadaEm: agora } });
+  if (r.count === 0) return nega(409, 'Esta ação não está disponível na situação atual da vaga.');
+  await evento(prisma, id, 'CONFIRMADA', 'O gerente confirmou que ainda precisa desta vaga.', user);
+  await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_CONFIRMADA', module: 'VAGAS', entity: 'vaga', entityId: id, ...ctx });
+  return { ok: true, id };
+}
+
+/** "Não preciso mais": só PEDE o cancelamento — quem cancela é o supervisor. */
+export async function pedirCancelamentoDaVaga(user: SessionUser, id: string, motivoBruto: unknown, ctx: Ctx = {}): Promise<Resultado> {
+  const p = await porta(user, id, 'pedirCancelamento');
+  if (!p.ok) return p.erro;
+  const motivo = String(motivoBruto ?? '').trim().slice(0, 1000);
+  if (motivo.length < MOTIVO_MIN) return nega(400, `Diga por que a vaga não é mais necessária (pelo menos ${MOTIVO_MIN} letras).`);
+  const r = await prisma.vagaSolicitacao.updateMany({ where: { id, status: 'APROVADA', cancelamentoPedidoEm: null }, data: { cancelamentoPedidoEm: new Date(), cancelamentoPedidoPorNome: user.name, cancelamentoPedidoMotivo: motivo } });
+  if (r.count === 0) return nega(409, 'O cancelamento desta vaga já foi pedido ao supervisor.');
+  await evento(prisma, id, 'CANCELAMENTO_PEDIDO', `O gerente pediu o cancelamento: ${motivo}`, user);
+  await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_CANCELAMENTO_PEDIDO', module: 'VAGAS', entity: 'vaga', entityId: id, metadata: { motivo }, ...ctx });
+  await avisar(await aprovadoresDaUnidade(p.v.unitId), user.id, { id, alta: true, title: 'Pedido de cancelamento de vaga', body: `${codigoDaVaga(p.v.number)} (${p.v.cargoResumo}): ${user.name} não precisa mais. Motivo: ${motivo}. Cancele ou mantenha a vaga.` });
+  return { ok: true, id };
+}
+
+/**
+ * "Manter" (só quem aprova): responde ao pedido de cancelamento, vale como
+ * confirmação dos 30 dias e grava QUANTAS pessoas acima do quadro foram
+ * aceitas — passando disso depois, a vaga volta para ele rever.
+ */
+export async function manterVaga(user: SessionUser, id: string, ctx: Ctx = {}): Promise<Resultado> {
+  const p = await porta(user, id, 'manter');
+  if (!p.ok) return p.erro;
+  const agora = new Date();
+  const acima = (await situacoesNoQuadro([p.v.unitId]).catch(() => ({} as Record<string, SituacaoNoQuadro>)))[id]?.acima ?? 0;
+  const tinhaPedido = cancelamentoPedido(p.v);
+  const tinhaPergunta = perguntaAberta(p.v);
+  const r = await prisma.vagaSolicitacao.updateMany({
+    where: { id, status: 'APROVADA' },
+    data: { confirmadaEm: agora, cancelamentoPedidoEm: null, cancelamentoPedidoPorNome: null, cancelamentoPedidoMotivo: null, quadroRevisadoAcima: acima, quadroRevisadoPorNome: user.name, quadroRevisadoEm: agora },
+  });
+  if (r.count === 0) return nega(409, 'Esta ação não está disponível na situação atual da vaga.');
+  const por = [tinhaPedido ? 'apesar do pedido de cancelamento do gerente' : null, tinhaPergunta ? 'no lugar da confirmação do gerente' : null, acima > 0 ? `acima do quadro em ${acima}` : null].filter(Boolean).join(', ');
+  await evento(prisma, id, 'MANTIDA', `O supervisor manteve a vaga${por ? ` (${por})` : ''}.`, user, { acima });
+  await audit({ userId: user.id, unitId: p.v.unitId, action: 'VAGA_MANTIDA', module: 'VAGAS', entity: 'vaga', entityId: id, metadata: { acima, tinhaPedido, tinhaPergunta }, ...ctx });
+  await avisar([p.v.createdById], user.id, { id, title: 'Vaga mantida pelo supervisor', body: `${codigoDaVaga(p.v.number)} (${p.v.cargoResumo}) segue aberta: ${user.name} manteve a vaga.` });
+  return { ok: true, id };
 }
 
 /** Recoloca na fila o envio que o RH recusou (só quem aprova). */
