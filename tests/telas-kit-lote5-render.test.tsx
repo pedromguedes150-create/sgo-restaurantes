@@ -49,9 +49,9 @@ describe('Atestados no kit', () => {
 });
 
 describe('Óleo e Supervisão no kit', () => {
-  it('Óleo: Lançar coleta / Dashboard / Histórico no cabeçalho', () => {
+  it('Óleo: Lançar coleta / Resumo do mês / Histórico no cabeçalho', () => {
     const h = semSeparadores(renderToString(
-      <OilClient canLaunch isAdmin meuNome="Ana" dias={30} units={[{ id: 'u1', name: 'Centro' }]} suppliers={[]} dashboard={{ porUnidade: [], porForma: [], mensal: [], totalLitros: 0, totalValor: 0 } as never} rows={[]} abas={{ lancar: ver, painel: ver, historico: ver } as never} subtitulo="x" />,
+      <OilClient canLaunch isAdmin meuNome="Ana" dias={30} units={[{ id: 'u1', name: 'Centro' }]} suppliers={[]} dashboard={{ porUnidade: [], porForma: [], mensal: [], totalLitros: 0, totalValor: 0 } as never} rows={[]} abas={{ lancar: ver, painel: ver, historico: ver } as never} subtitulo="x" mes="2026-12" meses={[{ value: '2026-12', label: 'Dezembro/2026' }]} coletasDoMes={[]} />,
     ));
     expect(h).toContain('<h1 class="sgo-phdr__title">Coleta de Óleo</h1>');
     expect(h).toMatch(/class="sgo-phdr__tab on" aria-current="page"[^>]*data-testid="aba-lancar"/);

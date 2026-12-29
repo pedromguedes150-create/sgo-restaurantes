@@ -2,7 +2,6 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { StatCard } from '@/components/ui/ds/stat-card';
 import { useRouter } from 'next/navigation';
 import { Save, Droplets, Pencil, Camera, Check, ImageOff, Maximize2, ExternalLink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,6 +23,8 @@ import { formatBRL } from '@/lib/utils';
 // Apelido: este arquivo ja tem uma `interface Group` (agrupamento de dados do
 // dashboard). Sem o alias, o mesmo nome ficaria em dois papeis no mesmo escopo.
 import { Group as ListGroup } from '@/components/ui/ds/group';
+import { ResumoDoMesDeOleo } from './resumo-do-mes';
+import type { ColetaDoMes } from '@/lib/oil/relatorio';
 
 interface Unit { id: string; name: string }
 interface Supplier { id: string; name: string }
@@ -41,8 +42,6 @@ export interface OilRow {
 }
 
 const METHODS = ['PIX', 'Dinheiro', 'Crédito em conta', 'Transferência', 'Troca por produto'];
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const mlabel = (m: string) => { const [y, mm] = m.split('-'); return `${MONTHS[Number(mm) - 1]}/${y.slice(2)}`; };
 const perL = (n: number) => `R$ ${n.toFixed(4).replace('.', ',')}/L`;
 const litros = (n: number) => `${n.toLocaleString('pt-BR')} L`;
 /** Data e hora do lançamento, no fuso de quem está lendo. */
@@ -56,7 +55,11 @@ const JANELAS = [
   { value: '0', label: 'Todo o histórico' },
 ];
 
-export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, dias, units, suppliers, dashboard, rows, abas = {}, subtitulo }: {
+export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, dias, units, suppliers, dashboard, rows, abas = {}, subtitulo, mes, meses, coletasDoMes, abrirNoMes = false }: {
+  /** Mês do Resumo (URL `?mes=`), as opções do seletor e as coletas dele. */
+  mes: string; meses: { value: string; label: string }[]; coletasDoMes: ColetaDoMes[];
+  /** A URL pediu um mês: a tela abre no Resumo do mês. */
+  abrirNoMes?: boolean;
   /** Subtítulo do cabeçalho do kit (vem da página de servidor). */
   subtitulo?: React.ReactNode;
   canLaunch: boolean; isAdmin: boolean; canEditDate?: boolean;
@@ -69,10 +72,10 @@ export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, di
   /** Abas liberadas para o perfil (Configurações → Perfis de acesso). */
   abas?: AcessoAbas;
 }) {
-  const [tab, setTab] = useState<'lancar' | 'painel' | 'historico'>(abaInicial(abas, 'OIL', canLaunch ? 'lancar' : 'painel') as 'lancar' | 'painel' | 'historico');
+  const [tab, setTab] = useState<'lancar' | 'painel' | 'historico'>(abaInicial(abas, 'OIL', canLaunch && !abrirNoMes ? 'lancar' : 'painel') as 'lancar' | 'painel' | 'historico');
   const tabs: { key: typeof tab; label: string; show: boolean }[] = [
     { key: 'lancar', label: 'Lançar coleta', show: canLaunch },
-    { key: 'painel', label: 'Dashboard', show: true },
+    { key: 'painel', label: 'Resumo do mês', show: true },
     { key: 'historico', label: 'Histórico', show: true },
   ];
   return (
@@ -84,7 +87,7 @@ export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, di
         tabs={tabs.filter((t) => t.show && podeAba(abas, t.key)).map((t) => ({ label: t.label, active: tab === t.key, testId: `aba-${t.key}`, onClick: () => setTab(t.key as typeof tab) }))}
       />
       {tab === 'lancar' && canLaunch && <Launch units={units} suppliers={suppliers} meuNome={meuNome} />}
-      {tab === 'painel' && <Dashboard d={dashboard} />}
+      {tab === 'painel' && <ResumoDoMesDeOleo mes={mes} meses={meses} coletas={coletasDoMes} tendencia={dashboard.monthly} dias={dias} />}
       {tab === 'historico' && <History rows={rows} dias={dias} isAdmin={isAdmin} canEditDate={canEditDate} />}
     </div>
   );
@@ -218,59 +221,6 @@ function Launch({ units, suppliers, meuNome }: { units: Unit[]; suppliers: Suppl
       />
     </div>
   );
-}
-
-function Dashboard({ d }: { d: OilDash }) {
-  if (d.totalLiters === 0) return <p className="text-sm text-ink-500">Ainda não há coletas no período.</p>;
-  const maxU = Math.max(...d.byUnit.map((u) => u.total), 1);
-  const maxM = Math.max(...d.monthly.map((m) => m.total), 1);
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Cell label="Litros (6m)" value={d.totalLiters.toLocaleString('pt-BR')} />
-        <Cell label="Médio/litro" value={perL(d.avgPricePerLiter)} />
-        <Cell label="Recebido (6m)" value={formatBRL(d.totalValue)} className="col-span-2 sm:col-span-1" />
-      </div>
-      <div>
-        <h2 className="mb-1 sgo-type-11 font-semibold text-ink-900">Por unidade</h2>
-        <div className="space-y-2">
-          {d.byUnit.map((u) => (
-            <div key={u.key} className="rounded-lg border bg-surface p-2.5">
-              <div className="flex items-center justify-between text-sm"><span className="font-semibold text-ink-900">{u.name}</span><span className="font-bold">{formatBRL(u.total)}</span></div>
-              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full bg-brand" style={{ width: `${(u.total / maxU) * 100}%` }} /></div>
-              <p className="mt-1 text-xs text-ink-500">{litros(u.liters)} · {perL(u.liters > 0 ? u.total / u.liters : 0)}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <h2 className="mb-1 sgo-type-11 font-semibold text-ink-900">Como recebemos</h2>
-        <div className="space-y-1">
-          {d.byMethod.map((m) => (
-            <div key={m.key} className="flex items-center justify-between rounded-lg border bg-surface px-3 py-1.5 text-sm">
-              <span>{m.name}</span><span className="font-semibold">{formatBRL(m.total)} <span className="text-xs font-normal text-ink-500">· {litros(m.liters)}</span></span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <h2 className="mb-1 sgo-type-11 font-semibold text-ink-900">Tendência mensal (R$ recebido)</h2>
-        <div className="flex items-end gap-2 rounded-lg border bg-surface p-3" style={{ height: 140 }}>
-          {d.monthly.map((m) => (
-            <div key={m.month} className="flex flex-1 flex-col items-center justify-end gap-1">
-              <span className="text-[10px] font-semibold text-ink-900">{Math.round(m.total)}</span>
-              <div className="w-full rounded-t bg-brand" style={{ height: `${Math.max(4, (m.total / maxM) * 90)}px` }} />
-              <span className="text-[10px] text-ink-500">{mlabel(m.month)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Cell({ label, value, className }: { label: string; value: string; className?: string }) {
-  return <StatCard label={label} value={value} className={className} />;
 }
 
 function History({ rows, dias, isAdmin, canEditDate = false }: { rows: OilRow[]; dias: number; isAdmin: boolean; canEditDate?: boolean }) {

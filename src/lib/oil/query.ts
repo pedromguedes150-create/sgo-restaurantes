@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
 import type { SessionUser } from '@/lib/auth/session';
+import { intervaloDoMes, type ColetaDoMes } from './relatorio';
 
 /** Janelas do histórico. `0` = tudo (a listagem não esconde lançamento antigo). */
 export const JANELAS = [30, 90, 180, 365, 0] as const;
@@ -87,4 +88,23 @@ export async function getOilDashboard(user: SessionUser, opts: { unitId?: string
     byMethod: [...byMethod.values()].sort((a, b) => b.total - a.total),
     monthly: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
   };
+}
+
+/**
+ * Todas as coletas de UM mês (v1.259.0), no alcance do usuário. Sem teto: é o
+ * relatório que vai para quem coleta, e linha cortada seria litro não cobrado.
+ */
+export async function getColetasDoMes(user: SessionUser, ym: string): Promise<ColetaDoMes[]> {
+  const { de, ate } = intervaloDoMes(ym);
+  const rows = await prisma.oilCollection.findMany({
+    where: { ...unitScopeWhere(user, 'unitId'), operationalDate: { gte: de, lte: ate } },
+    orderBy: [{ operationalDate: 'asc' }, { createdAt: 'asc' }],
+    include: { unit: { select: { name: true } }, supplier: { select: { name: true } }, createdBy: { select: { name: true } } },
+  });
+  return rows.map((r) => ({
+    id: r.id, date: r.operationalDate, unitId: r.unitId, unit: r.unit.name,
+    collector: r.supplier?.name ?? r.collectorName ?? '',
+    liters: Number(r.liters), price: Number(r.pricePerLiter), total: Number(r.totalValue),
+    method: r.paymentMethod ?? '', by: r.createdBy?.name ?? '',
+  }));
 }
