@@ -15,6 +15,7 @@ import { resumoDosCurriculos, seloDoCurriculo } from '@/lib/vagas/curriculo-situ
 import { quemTrouxe } from '@/lib/vagas/painel';
 import { shortUnitName } from '@/lib/unit-name';
 import { candidatosDaVagaNoRh } from '@/lib/candidatos/rh';
+import { ocupaLugar, ROTULO_DA_ORIGEM, rotuloDaFase, tomDaFase, type Origem } from '@/lib/vagas/vaga-candidatos';
 import { LinhaDeEtapas } from '@/components/candidatos/linha-de-etapas';
 import { sgoVagaId } from '@/lib/vagas/regras';
 
@@ -32,7 +33,10 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
   if (!v) notFound();
 
   /* v1.254.0 — os candidatos que o RH ligou a esta vaga. Só depois de a vaga ir ao RH; RH fora do ar = seção some. */
-  const candidatos = v.status === 'APROVADA' || v.status === 'CONCLUIDA' ? await candidatosDaVagaNoRh(user, v.unitId, sgoVagaId(v.number)) : null;
+  /* v1.261.0 — quem manda é a LIGAÇÃO gravada pela rotina (`v.candidatos`); antes da primeira leitura, vale o que o RH diz na hora. */
+  const ligados = v.candidatos ?? [];
+  const candidatos = ligados.length === 0 && (v.status === 'APROVADA' || v.status === 'CONCLUIDA') ? await candidatosDaVagaNoRh(user, v.unitId, sgoVagaId(v.number)) : null;
+  const lugaresOcupados = Math.min(v.quantidade, ligados.filter((c) => ocupaLugar(c.fase) || c.jaColaborador).length);
   const agora = new Date();
   const papel = papelNaVaga(user, perm, v.unitId);
   const todas = acoesDaVaga(v.status, papel);
@@ -145,6 +149,29 @@ export default async function VagaPage({ params }: { params: { id: string } }) {
           </ul>
         )}
       </section>
+
+      {/* ── Candidatos ligados a esta vaga (v1.261.0) ── */}
+      {ligados.length > 0 && (
+        <section className="sgo-panel sgo-panel--solid space-y-2 p-4 print:hidden" data-testid="candidatos-ligados">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink-900">Candidatos desta vaga ({ligados.length})</h2>
+            <p className="text-xs text-ink-500" data-testid="lugares-da-vaga"><b className="text-ink-900">{lugaresOcupados} de {v.quantidade}</b> lugar(es) com candidato aprovado, em admissão ou contratado</p>
+          </div>
+          <ul className="divide-y divide-line">
+            {ligados.map((c) => (
+              <li key={c.candidatoId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="min-w-[10rem] flex-1">
+                  <Link href={`/modulos/candidatos/${c.unitId}/${encodeURIComponent(c.candidatoId)}`} className="break-words text-sm font-semibold text-brand">{c.nome}</Link>
+                  <p className="text-xs text-ink-500">{[c.cargo, c.etapa, `vaga ${ROTULO_DA_ORIGEM[c.origem as Origem] ?? ''}`].filter(Boolean).join(' · ')}</p>
+                </div>
+                {c.jaColaborador && <StatusBadge tone="success">Já em Colaboradores</StatusBadge>}
+                <StatusBadge tone={tomDaFase(c.fase)}>{rotuloDaFase(c.fase)}</StatusBadge>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-ink-500">O SGO lê os candidatos do RH a cada 10 minutos e move a vaga sozinho. Para trocar a vaga de um candidato, abra a ficha dele.</p>
+        </section>
+      )}
 
       {/* ── Candidatos do RH nesta vaga ── */}
       {candidatos && candidatos.length > 0 && (

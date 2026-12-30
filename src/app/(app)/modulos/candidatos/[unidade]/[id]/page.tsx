@@ -9,6 +9,8 @@ import { getCandidato, permissoesDeCandidatos } from '@/lib/candidatos/rh';
 import { iniciaisDoNome, progressoDasEtapas } from '@/lib/candidatos/regras';
 import { Iniciais } from '@/components/candidatos/linha-de-etapas';
 import { shortUnitName } from '@/lib/unit-name';
+import { VagaDoCandidato } from '@/components/candidatos/vaga-do-candidato';
+import { vagaDoCandidato } from '@/lib/vagas/candidatos-da-vaga';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +37,8 @@ export default async function CandidatoPage({ params }: { params: { unidade: str
   }
   const c = r.candidato;
   const p = progressoDasEtapas(c.etapas);
+  /* v1.261.0 — qual vaga ele preenche (do banco; falha não derruba a ficha). */
+  const ligacao = await vagaDoCandidato(r.unidade.id, c.candidatoId).catch(() => null);
   return (
     <div className="space-y-4">
       {voltar}
@@ -64,6 +68,7 @@ export default async function CandidatoPage({ params }: { params: { unidade: str
       </section>
 
       {!perm.editar && <p className="rounded-card border border-line bg-sunken p-3 text-sm text-ink-900">Seu perfil só consulta os candidatos.</p>}
+      {ligacao && <VagaDoCandidato unidadeId={r.unidade.id} candidatoId={c.candidatoId} atual={ligacao.atual} opcoes={ligacao.opcoes} podeEditar={perm.editar} />}
       <CandidatoClient inicial={c} listas={r.listas} unidadeId={r.unidade.id} podeEditar={perm.editar} />
     </div>
   );

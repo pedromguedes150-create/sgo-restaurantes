@@ -13,6 +13,9 @@ import { shortUnitName } from '@/lib/unit-name';
 import { ROTULO_DO_MOTIVO, type Motivo } from '@/lib/vagas/regras';
 import { alertasDaVaga, caminhoDaVaga, cartoesDaLista, casaComABusca, curriculosParaAvaliar, diasEntre, FILTROS, filtroPadrao, ordenarVagas, passaNoFiltro, piorNivel, posicaoDaVaga, semCurriculo, type Filtro } from '@/lib/vagas/acompanhamento';
 import { seloDoCurriculo, triagemDosCurriculos } from '@/lib/vagas/curriculo-situacao';
+import { rotuloDaFase, tomDaFase } from '@/lib/vagas/vaga-candidatos';
+
+const primeiroNome = (n: string) => n.trim().split(/\s+/).slice(0, 2).join(' ');
 import type { VagaDTO } from '@/lib/vagas/tipos';
 
 const emBR = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
@@ -135,6 +138,19 @@ function CartaoDaVaga({ v, agora }: { v: VagaDTO; agora: Date }) {
           </div>
         </div>
       </div>
+
+      {/* v1.261.0 — os candidatos do RH que acompanham esta vaga. */}
+      {v.candidatos && v.candidatos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2" data-testid="candidatos-na-linha">
+          <span className="flex items-center gap-1 text-xs font-semibold text-ink-900"><UserRound className="h-3.5 w-3.5 text-ink-400" aria-hidden /> Candidatos:</span>
+          {v.candidatos.slice(0, 4).map((c) => (
+            <Link key={c.candidatoId} href={`/modulos/candidatos/${c.unitId}/${encodeURIComponent(c.candidatoId)}`} className="hover:underline">
+              <Selo tom={tomDaFase(c.fase)}>{primeiroNome(c.nome)} · {rotuloDaFase(c.fase)}</Selo>
+            </Link>
+          ))}
+          {v.candidatos.length > 4 && <span className="text-xs text-ink-500">+{v.candidatos.length - 4}</span>}
+        </div>
+      )}
 
       {/* A triagem dos currículos + abrir o detalhe ali mesmo. */}
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2">

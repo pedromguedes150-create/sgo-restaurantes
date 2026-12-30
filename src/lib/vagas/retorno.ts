@@ -39,7 +39,7 @@ export async function handleVagaSituacao(payload: Record<string, unknown>): Prom
   if (!val.ok) return r(400, { ok: false, error: val.erro });
   const d = val.dados;
   const n = numeroDaVaga(d.sgoVagaId);
-  const v = n === null ? null : await prisma.vagaSolicitacao.findUnique({ where: { number: n }, select: { id: true, number: true, status: true, createdById: true, decididoPorId: true, cargoResumo: true } });
+  const v = n === null ? null : await prisma.vagaSolicitacao.findUnique({ where: { number: n }, select: { id: true, number: true, status: true, createdById: true, decididoPorId: true, cargoResumo: true, rhSituacao: true, rhSituacaoOrigem: true } });
   if (!v) return r(404, { ok: false, error: 'Vaga não encontrada neste sistema.' });
 
   const t = TEXTO_DA_SITUACAO[d.situacao];
@@ -54,7 +54,7 @@ export async function handleVagaSituacao(payload: Record<string, unknown>): Prom
       await tx.vagaSolicitacao.update({
         where: { id: v.id },
         data: {
-          rhSituacao: d.situacao, rhSituacaoEm: quando, rhCandidato: d.candidato, rhObservacao: d.observacao,
+          rhSituacao: d.situacao, rhSituacaoEm: quando, rhSituacaoOrigem: 'RH', rhCandidato: d.candidato, rhObservacao: d.observacao,
           ...(d.codigoVaga ? { codigoRh: d.codigoVaga } : {}),
           /* O RH respondeu: a vaga chegou, mesmo que a resposta da entrega tenha se perdido. */
           ...(fecha ? { status: fecha, ...(fecha === 'CANCELADA' ? { canceladoPorNome: 'RH', canceladoEm: quando, motivoCancelamento: d.observacao ?? 'Cancelada pelo RH' } : {}) } : {}),
@@ -75,6 +75,8 @@ export async function handleVagaSituacao(payload: Record<string, unknown>): Prom
     return r(500, { ok: false, error: 'Erro ao gravar. Tente de novo.' });
   }
 
+  /* v1.261.0 — o passo que a rotina dos candidatos já viu (e avisou) não notifica de novo. */
+  if (v.rhSituacao === d.situacao && v.rhSituacaoOrigem === 'CANDIDATOS') return r(200, { ok: true, status: fecha ?? v.status });
   const corpo = `${codigoDaVaga(v.number)} (${v.cargoResumo}): ${descricao}`.slice(0, 300);
   const ids = [v.createdById, ...(t.supervisor ? [v.decididoPorId] : [])].filter((x): x is string => Boolean(x));
   if (ids.length) await notifyUsers(ids, { title: t.titulo, body: corpo, link: link(v.id), module: 'VAGAS', ...(t.alta ? { nivel: 'IMPORTANTE' as const } : {}) });

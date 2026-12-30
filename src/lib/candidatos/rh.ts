@@ -183,3 +183,19 @@ export async function executarAcao(user: SessionUser, unitId: string, candidatoI
   await audit({ userId: user.id, unitId: u.id, action: 'CANDIDATO_ACAO', module: MODULO, entity: 'candidato', entityId: candidatoId, metadata: { acao: v.corpo.acao, etapa: v.corpo.etapaAtual ?? null, comMotivo: Boolean(v.corpo.motivo) }, ...ctx }).catch(() => {});
   return { ok: true, ...resposta(r.corpo) };
 }
+
+/* ─────────────── leitura da rotina (sem sessão) ─────────────── */
+
+/**
+ * As DUAS listas de uma unidade (em andamento e encerrados), para a rotina
+ * vaga ⇄ candidato (v1.261.0). Sem usuário: quem chama é o agendador. Falha em
+ * QUALQUER uma das duas devolve nulo — leitura do RH com falha não grava nada.
+ */
+export async function lerCandidatosDaUnidade(unitId: string, timeout = 15_000): Promise<{ emAndamento: CandidatoNaLista[]; encerrados: CandidatoNaLista[] } | null> {
+  const u = await prisma.unit.findFirst({ where: { id: unitId, active: true }, select: { id: true, name: true, cnpj: true, rhUnitName: true } });
+  if (!u || !cnpjValido(u.cnpj)) return null;
+  const unidade: UnidadeDoRh = { id: u.id, nome: u.name, cnpj: soDigitos(u.cnpj), nomeNoRh: u.rhUnitName?.trim() || u.name };
+  const [a, b] = await Promise.all([listarDaUnidade(unidade, false, timeout), listarDaUnidade(unidade, true, timeout)]);
+  if (!a.ok || !b.ok) return null;
+  return { emAndamento: a.xs, encerrados: b.xs };
+}

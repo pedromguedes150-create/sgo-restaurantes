@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth/session';
 import { requestContext } from '@/lib/auth/service';
 import { guardaDaRota } from '@/lib/permissions/guarda-rota-api';
 import { executarAcao, getCandidato, gravarFicha } from '@/lib/candidatos/rh';
+import { definirVagaDoCandidato, sincronizarUnidade } from '@/lib/vagas/candidatos-da-vaga';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,11 @@ export async function POST(req: Request, { params }: { params: { unidade: string
   const unidade = params.unidade;
   const ctx = requestContext(req);
   try {
+    /* v1.261.0 — qual vaga este candidato preenche (escolha do gerente). */
+    if (b.tipo === 'vaga') {
+      const d = await definirVagaDoCandidato(user, unidade, params.id, typeof b.vagaId === 'string' && b.vagaId ? b.vagaId : null, ctx);
+      return d.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: d.error }, { status: d.status });
+    }
     const r = b.tipo === 'ficha'
       ? await gravarFicha(user, unidade, params.id, b.valores, ctx)
       : b.tipo === 'acao'
@@ -43,6 +49,8 @@ export async function POST(req: Request, { params }: { params: { unidade: string
         : null;
     if (!r) return NextResponse.json({ error: 'Pedido desconhecido' }, { status: 400 });
     if (!r.ok) return NextResponse.json({ error: r.erro.error, erros: r.erro.erros, faltando: r.erro.faltando, recarregar: r.erro.recarregar }, { status: r.erro.status });
+    /* Depois de uma ação, a vaga acompanha na hora (sem segurar a resposta da tela). */
+    if (b.tipo === 'acao') void sincronizarUnidade(unidade).catch(() => {});
     return NextResponse.json(r);
   } catch {
     return NextResponse.json({ error: 'Não foi possível concluir. Tente de novo.' }, { status: 500 });
