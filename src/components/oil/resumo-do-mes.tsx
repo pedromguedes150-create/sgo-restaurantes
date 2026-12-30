@@ -7,11 +7,11 @@ import { SgoKpi, SgoKpis } from '@/components/sgo/sgo-kpi';
 import { Card, PanelHeader } from '@/components/sgo/panel';
 import { Table } from '@/components/ui/ds/table';
 import { EmptyState } from '@/components/ui/ds/empty-state';
-import { FilterBar, FilterSelect } from '@/components/ui/filter-bar';
+import { FilterBar, FilterDate, FilterSelect } from '@/components/ui/filter-bar';
 import { shortUnitName } from '@/lib/unit-name';
 import { formatBr } from '@/lib/ds/date';
 import { formatBRL } from '@/lib/utils';
-import { coletoresDoMes, filtrarColetas, litrosBR, mesPorExtenso, resumoDoMes, type ColetaDoMes, type GrupoDoMes } from '@/lib/oil/relatorio';
+import { coletoresDoMes, filtrarColetas, litrosBR, mesPorExtenso, queryDoPeriodo, resumoDoMes, rotuloDoPeriodo, type ColetaDoMes, type GrupoDoMes, type PeriodoDoRelatorio } from '@/lib/oil/relatorio';
 
 interface MonthPoint { month: string; liters: number; total: number }
 
@@ -28,8 +28,11 @@ const litros = (n: number) => `${litrosBR(n)} L`;
  * as coletas do mês, e o PDF recebe os mesmos três filtros. A conta é a de
  * `resumoDoMes`, a mesma que o PDF escreve.
  */
-export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
-  mes: string;
+export function ResumoDoMesDeOleo({ periodo, hoje, meses, coletas, tendencia, dias }: {
+  /** Mês inteiro ou intervalo escolhido (v1.260.0) — vem da URL. */
+  periodo: PeriodoDoRelatorio;
+  /** Hoje em Brasília: teto das datas. */
+  hoje: string;
   meses: { value: string; label: string }[];
   coletas: ColetaDoMes[];
   /** Os últimos 6 meses (o painel de sempre). */
@@ -53,8 +56,16 @@ export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
   const r = useMemo(() => resumoDoMes(filtrarColetas(coletas, { unitId: unidadeValida, coletor: coletorValido })), [coletas, unidadeValida, coletorValido]);
 
   const ativos = (unidadeValida ? 1 : 0) + (coletorValido ? 1 : 0);
-  const pdf = `/api/oil/relatorio?${new URLSearchParams({ mes, ...(unidadeValida ? { unit: unidadeValida } : {}), ...(coletorValido ? { coletor: coletorValido } : {}) }).toString()}`;
-  const trocarMes = (v: string) => router.push(`/modulos/oleo?mes=${v}${dias !== 90 ? `&dias=${dias}` : ''}`);
+  const mes = periodo.mes;
+  const rotulo = rotuloDoPeriodo(periodo);
+  const pdf = `/api/oil/relatorio?${new URLSearchParams({ ...queryDoPeriodo(periodo), ...(unidadeValida ? { unit: unidadeValida } : {}), ...(coletorValido ? { coletor: coletorValido } : {}) }).toString()}`;
+  const sufixo = dias !== 90 ? `&dias=${dias}` : '';
+  const trocarMes = (v: string) => { if (v) router.push(`/modulos/oleo?mes=${v}${sufixo}`); };
+  /* Mexer numa data sai do mês e liga o intervalo escolhido; a outra ponta fica onde estava. */
+  const trocarDatas = (de: string | null, ate: string | null) => {
+    if (!de || !ate) return;
+    router.push(`/modulos/oleo?de=${de}&ate=${ate < de ? de : ate}${sufixo}`);
+  };
   const variasUnidades = unidades.length > 1;
   const maxTend = Math.max(...tendencia.map((m) => m.liters), 1);
 
@@ -65,11 +76,13 @@ export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
         active={ativos}
         result={
           <a href={pdf} className="sgo-btn sgo-btn--primary" data-testid="pdf-do-mes">
-            <FileDown className="h-4 w-4" /> Baixar PDF do mês
+            <FileDown className="h-4 w-4" /> {mes ? 'Baixar PDF do mês' : 'Baixar PDF do período'}
           </a>
         }
       >
-        <FilterSelect label="Mês" value={mes} onValueChange={trocarMes} options={meses} />
+        <FilterSelect label="Mês" value={mes ?? ''} onValueChange={trocarMes} options={mes ? meses : [{ value: '', label: 'Período escolhido' }, ...meses]} />
+        <FilterDate label="De" value={periodo.de} max={hoje} onValueChange={(v) => trocarDatas(v, periodo.ate)} />
+        <FilterDate label="Até" value={periodo.ate} min={periodo.de} onValueChange={(v) => trocarDatas(periodo.de, v)} />
         {variasUnidades && (
           <FilterSelect
             label="Unidade" value={unidadeValida} onValueChange={setUnitId}
@@ -85,7 +98,7 @@ export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
       </FilterBar>
 
       <SgoKpis>
-        <SgoKpi label="Coletas no mês" value={r.coletas} meta={mesPorExtenso(mes)} icon={Truck} tone="blue" testId="kpi-coletas" />
+        <SgoKpi label={mes ? 'Coletas no mês' : 'Coletas no período'} value={r.coletas} meta={rotulo} icon={Truck} tone="blue" testId="kpi-coletas" />
         <SgoKpi label="Litros coletados" value={litros(r.litros)} meta={r.coletas > 0 ? `${litros(r.litros / r.coletas)} por coleta` : undefined} icon={Droplets} tone="amber" testId="kpi-litros" />
         <SgoKpi label="Valor total" value={formatBRL(r.valor)} meta={r.semValor > 0 ? `${r.semValor} coleta(s) sem valor` : 'a receber pela coleta'} metaTone={r.semValor > 0 ? 'warn' : undefined} icon={Banknote} tone="green" testId="kpi-valor" />
         <SgoKpi label="Valor médio por litro" value={porLitro(r.precoMedio)} icon={Gauge} tone="violet" />
@@ -93,7 +106,7 @@ export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
 
       {r.coletas === 0 ? (
         <Card>
-          <EmptyState icon={Droplets} title={`Nenhuma coleta lançada em ${mesPorExtenso(mes)}`} description="Escolha outro mês ou limpe os filtros." />
+          <EmptyState icon={Droplets} title={`Nenhuma coleta lançada em ${rotulo}`} description="Escolha outro período ou limpe os filtros." />
         </Card>
       ) : (
         <>
@@ -115,9 +128,9 @@ export function ResumoDoMesDeOleo({ mes, meses, coletas, tendencia, dias }: {
           </div>
 
           <div>
-            <h2 className="mb-2 text-sm font-semibold text-ink-900">Coletas de {mesPorExtenso(mes)}</h2>
+            <h2 className="mb-2 text-sm font-semibold text-ink-900">Coletas de {rotulo}</h2>
             <Table
-              caption={`Coletas de óleo de ${mesPorExtenso(mes)}`}
+              caption={`Coletas de óleo de ${rotulo}`}
               rows={r.linhas}
               getRowKey={(c) => c.id}
               footer={{ data: 'Total', unidade: `${r.coletas} coleta(s)`, coletora: variasUnidades ? null : `${r.coletas} coleta(s)`, litros: litros(r.litros), preco: porLitro(r.precoMedio), valor: formatBRL(r.valor) }}

@@ -1,4 +1,4 @@
-import { litrosBR, mesPorExtenso, type ResumoDoMes } from './relatorio';
+import { litrosBR, mesPorExtenso, rotuloDoPeriodo, type PeriodoDoRelatorio, type ResumoDoMes } from './relatorio';
 import { shortUnitName } from '@/lib/unit-name';
 
 /**
@@ -11,7 +11,9 @@ import { shortUnitName } from '@/lib/unit-name';
  * Módulo PURO.
  */
 export interface DadosDoPdfDeOleo {
-  ym: string;
+  /** Mês inteiro ("AAAA-MM") — ou `periodo`, quando o intervalo foi escolhido. */
+  ym?: string;
+  periodo?: PeriodoDoRelatorio;
   resumo: ResumoDoMes;
   /** Nome do coletor quando o relatório foi filtrado por ele. */
   coletor?: string;
@@ -78,8 +80,11 @@ const BRANCO = '1 1 1';
 
 interface Coluna { titulo: string; w: number; dir?: boolean }
 
-export function gerarPdfDoMesDeOleo({ ym, resumo, coletor, unidade, geradoEm = new Date() }: DadosDoPdfDeOleo): Uint8Array {
-  const mes = mesPorExtenso(ym);
+export function gerarPdfDoMesDeOleo({ ym, periodo, resumo, coletor, unidade, geradoEm = new Date() }: DadosDoPdfDeOleo): Uint8Array {
+  /* Mês inteiro fala "do mês"; intervalo escolhido fala "do período". */
+  const porMes = periodo ? Boolean(periodo.mes) : true;
+  const mes = periodo ? rotuloDoPeriodo(periodo) : mesPorExtenso(ym ?? '');
+  const doQue = porMes ? 'do mês' : 'do período';
   const paginas: string[][] = [[]];
   let o = paginas[0];
   let y = 0;
@@ -100,14 +105,14 @@ export function gerarPdfDoMesDeOleo({ ym, resumo, coletor, unidade, geradoEm = n
   ret(0, 0, LARGURA, 108, BORDO);
   txt('GRUPO BEIJA FLOR', MARGEM, 36, 9, true, BRANCO);
   txt('Coleta de Óleo Usado', MARGEM, 64, 22, true, BRANCO);
-  txt(`Relatório do mês: ${mes}`, MARGEM, 84, 11, false, BRANCO);
+  txt(`${porMes ? 'Relatório do mês' : 'Período'}: ${mes}`, MARGEM, 84, 11, false, BRANCO);
   const recorte = [coletor ? `Coletora: ${coletor}` : 'Todas as coletoras', unidade ? `Unidade: ${shortUnitName(unidade)}` : 'Todas as unidades'].join('  ·  ');
   txt(caber(latin1(recorte), 9.5, false, UTIL), MARGEM, 99, 9.5, false, BRANCO);
 
   /* ── Quatro números ── */
   y = 124;
   const caixas: [string, string][] = [
-    ['Coletas no mês', String(resumo.coletas)],
+    [porMes ? 'Coletas no mês' : 'Coletas no período', String(resumo.coletas)],
     ['Litros coletados', `${litrosBR(resumo.litros)} L`],
     ['Valor total', reaisPdf(resumo.valor)],
     ['Valor médio por litro', precoPorLitro(resumo.precoMedio)],
@@ -155,7 +160,7 @@ export function gerarPdfDoMesDeOleo({ ym, resumo, coletor, unidade, geradoEm = n
       y += H_LINHA;
     });
     if (linhas.length === 0) {
-      txt('Nenhuma coleta lançada neste mês.', MARGEM + 6, y + 13, 8.5, false, CINZA);
+      txt(porMes ? 'Nenhuma coleta lançada neste mês.' : 'Nenhuma coleta lançada neste período.', MARGEM + 6, y + 13, 8.5, false, CINZA);
       y += H_LINHA;
     }
     if (total) {
@@ -172,7 +177,7 @@ export function gerarPdfDoMesDeOleo({ ym, resumo, coletor, unidade, geradoEm = n
     'Resumo por unidade',
     [{ titulo: 'Unidade', w: 235.28 }, { titulo: 'Coletas', w: 55, dir: true }, { titulo: 'Litros', w: 70, dir: true }, { titulo: 'R$ por litro', w: 70, dir: true }, { titulo: 'Valor', w: 85, dir: true }],
     resumo.porUnidade.map((u) => [u.name, String(u.coletas), `${litrosBR(u.litros)} L`, precoPorLitro(u.precoMedio), reaisPdf(u.valor)]),
-    ['TOTAL DO MÊS', String(resumo.coletas), `${litrosBR(resumo.litros)} L`, precoPorLitro(resumo.precoMedio), reaisPdf(resumo.valor)],
+    [porMes ? 'TOTAL DO MÊS' : 'TOTAL DO PERÍODO', String(resumo.coletas), `${litrosBR(resumo.litros)} L`, precoPorLitro(resumo.precoMedio), reaisPdf(resumo.valor)],
   );
 
   /* Com o relatório já recortado por coletora, a coluna dela só repetiria o mesmo nome. */
@@ -188,7 +193,7 @@ export function gerarPdfDoMesDeOleo({ ym, resumo, coletor, unidade, geradoEm = n
   const totalDasColetas = comColetora
     ? ['TOTAL', `${resumo.coletas} coleta(s)`, '', '', `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)]
     : ['TOTAL', `${resumo.coletas} coleta(s)`, '', `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)];
-  tabela('Coletas do mês', cols, resumo.linhas.map(linha), totalDasColetas, comColetora ? 8 : 8.5);
+  tabela(`Coletas ${doQue}`, cols, resumo.linhas.map(linha), totalDasColetas, comColetora ? 8 : 8.5);
 
   if (resumo.semValor > 0) {
     if (y + 14 > LIMITE) novaPagina();

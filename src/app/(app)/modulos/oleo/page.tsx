@@ -3,15 +3,15 @@ import { abasDoPerfil } from '@/lib/permissions/abas-server';
 
 import { prisma } from '@/lib/db/prisma';
 import { unitScopeWhere } from '@/lib/scope/unit-scope';
-import { getColetasDoMes, getOilDashboard, listOilCollections, janelaValida } from '@/lib/oil/query';
-import { lerMes, mesesParaEscolher } from '@/lib/oil/relatorio';
+import { getColetasDoPeriodo, getOilDashboard, listOilCollections, janelaValida } from '@/lib/oil/query';
+import { lerPeriodo, mesesParaEscolher } from '@/lib/oil/relatorio';
 import { hojeNaOperacao } from '@/lib/controle-gerentes-dados';
 import { listSuppliers } from '@/lib/suppliers';
 import { OilClient, type OilDash, type OilRow } from '@/components/oil/oil-client';
 
 export const dynamic = 'force-dynamic';
 
-export default async function OleoPage({ searchParams }: { searchParams: { dias?: string; mes?: string } }) {
+export default async function OleoPage({ searchParams }: { searchParams: { dias?: string; mes?: string; de?: string; ate?: string } }) {
   const user = (await getSessionUser())!;
   const canLaunch = ['MANAGER', 'COORDINATOR', 'SUPERVISOR', 'ADMIN'].includes(user.role);
   /* O período vive na URL porque é ele que decide o que vem do banco — os
@@ -20,14 +20,14 @@ export default async function OleoPage({ searchParams }: { searchParams: { dias?
 
   /* O mês do Resumo também vive na URL: é o que decide o que o PDF leva. */
   const hoje = hojeNaOperacao();
-  const mes = lerMes(searchParams.mes, hoje);
+  const periodo = lerPeriodo(searchParams, hoje);
 
   const [units, suppliers, dash, rows, coletasDoMes] = await Promise.all([
     prisma.unit.findMany({ where: { active: true, ...unitScopeWhere(user, 'id') }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     listSuppliers({ activeOnly: true }),
     getOilDashboard(user),
     listOilCollections(user, { dias }),
-    getColetasDoMes(user, mes),
+    getColetasDoPeriodo(user, periodo.de, periodo.ate),
   ]);
 
   const dashboard: OilDash = dash;
@@ -55,10 +55,11 @@ export default async function OleoPage({ searchParams }: { searchParams: { dias?
         canEditDate={user.role === 'ADMIN' || user.role === 'SUPERVISOR'}
         meuNome={user.name}
         dias={dias}
-        mes={mes}
+        periodo={periodo}
+        hoje={hoje}
         meses={mesesParaEscolher(hoje)}
         coletasDoMes={coletasDoMes}
-        abrirNoMes={Boolean(searchParams.mes)}
+        abrirNoMes={Boolean(searchParams.mes || searchParams.de)}
         units={units}
         suppliers={suppliers.map((s) => ({ id: s.id, name: s.name }))}
         dashboard={dashboard}

@@ -53,6 +53,43 @@ export function lerMes(v: unknown, hoje: string): string {
   return typeof v === 'string' && MES.test(v) && v <= atual ? v : atual;
 }
 
+/**
+ * O PERÍODO do relatório (v1.260.0): um mês inteiro, ou um intervalo escolhido
+ * (`de`/`ate`) — "da metade de outubro até hoje" não cabe em mês nenhum.
+ * `mes` é nulo quando o período é escolhido à mão.
+ */
+export interface PeriodoDoRelatorio { de: string; ate: string; mes: string | null }
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const diaValido = (v: unknown): v is string => typeof v === 'string' && DIA.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+
+/**
+ * Lê o período da URL. `de` válido (e não futuro) liga o intervalo escolhido:
+ * sem `ate`, ou com `ate` antes do início, vai até hoje. Sem `de`, vale o mês.
+ */
+export function lerPeriodo(q: { mes?: unknown; de?: unknown; ate?: unknown }, hoje: string): PeriodoDoRelatorio {
+  if (diaValido(q.de) && q.de <= hoje) {
+    const ate = diaValido(q.ate) && q.ate >= q.de ? q.ate : hoje;
+    return { de: q.de, ate, mes: null };
+  }
+  const mes = lerMes(q.mes, hoje);
+  return { ...intervaloDoMes(mes), mes };
+}
+
+const diaBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+/** "Dezembro/2026" ou "15/10/2026 a 29/12/2026". */
+export function rotuloDoPeriodo(p: PeriodoDoRelatorio): string {
+  return p.mes ? mesPorExtenso(p.mes) : `${diaBR(p.de)} a ${diaBR(p.ate)}`;
+}
+/** Os parâmetros da URL que reproduzem o período. */
+export function queryDoPeriodo(p: PeriodoDoRelatorio): Record<string, string> {
+  return p.mes ? { mes: p.mes } : { de: p.de, ate: p.ate };
+}
+/** "Coleta_de_Oleo_12_2026.pdf" ou "Coleta_de_Oleo_2026-10-15_a_2026-12-29.pdf". */
+export function nomeDoPdfDoPeriodo(p: PeriodoDoRelatorio): string {
+  return p.mes ? nomeDoPdfDoMes(p.mes) : `Coleta_de_Oleo_${p.de}_a_${p.ate}.pdf`;
+}
+
 /** Primeiro e último dia do mês, em "AAAA-MM-DD". */
 export function intervaloDoMes(ym: string): { de: string; ate: string } {
   const [a, m] = ym.split('-').map(Number);

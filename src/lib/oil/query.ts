@@ -96,6 +96,11 @@ export async function getOilDashboard(user: SessionUser, opts: { unitId?: string
  */
 export async function getColetasDoMes(user: SessionUser, ym: string): Promise<ColetaDoMes[]> {
   const { de, ate } = intervaloDoMes(ym);
+  return getColetasDoPeriodo(user, de, ate);
+}
+
+/** Todas as coletas entre dois dias, inclusive (v1.260.0) — o mês é só um caso. */
+export async function getColetasDoPeriodo(user: SessionUser, de: string, ate: string): Promise<ColetaDoMes[]> {
   const rows = await prisma.oilCollection.findMany({
     where: { ...unitScopeWhere(user, 'unitId'), operationalDate: { gte: de, lte: ate } },
     orderBy: [{ operationalDate: 'asc' }, { createdAt: 'asc' }],
