@@ -9,6 +9,13 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.261.0 — 2026-12-30
+- **Vagas — a vaga acompanha o candidato** (terceira entrega do padrão do RH). A cada 10 minutos, e logo depois de uma ação na ficha, o SGO lê os candidatos do RH de cada unidade, liga cada um a uma vaga e move a vaga sozinho: em seleção → candidato aprovado → em admissão → concluída quando todos os lugares têm contratado.
+- **Qual vaga**: a que o gerente escolher na ficha do candidato; senão a que o RH informar; senão a vaga da mesma unidade e cargo (a que tem o currículo dele, ou a mais antiga com lugar). Nunca por semelhança de nome.
+- **Na vaga**: quadro "Candidatos desta vaga" com a fase de cada um e quantos lugares já têm candidato; na lista, os candidatos aparecem na linha da vaga.
+- **Na ficha do candidato**: quadro "Vaga que este candidato preenche", para conferir e trocar.
+- Quem saiu do processo fica só no histórico e libera o lugar. Leitura do RH com falha não grava nada. O passo que a rotina já avisou não é avisado de novo quando o RH manda o mesmo passo.
+
 ## v1.260.1 — 2026-12-30
 - **Coleta de Óleo — PDF sem a coluna "Recebimento".** O relatório que vai para a coletora não mostra mais a forma de recebimento (PIX, dinheiro, crédito). A tela continua mostrando.
 

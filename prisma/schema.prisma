@@ -5792,9 +5792,14 @@ model VagaSolicitacao {
   cancelamentoPedidoEm      DateTime?
   cancelamentoPedidoPorNome String?
   cancelamentoPedidoMotivo  String?
-  updatedAt         DateTime  @updatedAt
+
+  /// VAGA ⇄ CANDIDATO (v1.261.0). De onde veio a `rhSituacao`: 'RH' (rota 2) ou
+  /// 'CANDIDATOS' (a rotina que lê os candidatos do RH). Nulo = anterior à regra.
+  rhSituacaoOrigem String?
+  updatedAt        DateTime @updatedAt
 
   unit       Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  candidatos VagaCandidato[]
   posicoes   VagaPosicao[]
   curriculos VagaCurriculo[]
   eventos    VagaEvento[]
@@ -5803,6 +5808,38 @@ model VagaSolicitacao {
   @@index([status])
   @@index([rhEnvioSituacao])
   @@map("vaga_solicitacoes")
+}
+
+/// VAGA ⇄ CANDIDATO (v1.261.0): qual vaga cada candidato do RH preenche. Um
+/// candidato liga a UMA vaga por unidade. A ficha do candidato segue só no RH:
+/// aqui ficam o nome, o cargo e a FASE em que a rotina o viu por último.
+model VagaCandidato {
+  id               String    @id @default(cuid())
+  vagaId           String
+  unitId           String
+  /// O id do candidato no RH (texto opaco).
+  candidatoId      String
+  nome             String
+  cargo            String
+  /// MANUAL (escolhida na ficha) · RH (o RH mandou a vaga) · AUTO (mesma unidade e cargo)
+  origem           String
+  /// SELECAO · ENTREVISTA · APROVADO · ADMISSAO · CONTRATADO · SAIU — nulo = texto que o SGO não entendeu
+  fase             String?
+  /// Quando a rotina viu a fase mudar.
+  faseEm           DateTime  @default(now())
+  etapa            String?
+  /// Quando o processo dele começou no RH (a etapa mais antiga com data), se o RH mandar.
+  inicioDoProcesso DateTime?
+  /// Lugar preenchido porque a pessoa já está em Colaboradores (nome exato, um só).
+  colaboradorId    String?
+  vistoEm          DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+
+  vaga VagaSolicitacao @relation(fields: [vagaId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, candidatoId])
+  @@index([vagaId])
+  @@map("vaga_candidatos")
 }
 
 /// Uma linha por PESSOA pedida.

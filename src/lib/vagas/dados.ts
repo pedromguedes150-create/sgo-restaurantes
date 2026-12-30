@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma';
+import { candidatosDasVagas } from '@/lib/vagas/candidatos-da-vaga';
 import { canAccessUnit, unitScopeWhere } from '@/lib/scope/unit-scope';
 import { ALL_ROLES, effectivePermissions, isFullAccess, permissoesEfetivasDoRequest } from '@/lib/permissions';
 import { codigoDaVaga, type Papel, type StatusDaVaga } from '@/lib/vagas/regras';
@@ -94,7 +95,7 @@ export async function listarVagas(user: SessionUser): Promise<VagaDTO[]> {
     orderBy: { createdAt: 'desc' },
     take: LIMITE_DA_LISTA,
   });
-  return comQuadro(linhas.map(paraDTO));
+  return comCandidatos(await comQuadro(linhas.map(paraDTO)));
 }
 
 /**
@@ -109,10 +110,19 @@ async function comQuadro(vagas: VagaDTO[]): Promise<VagaDTO[]> {
   return vagas.map((v) => (mapa[v.id] ? { ...v, quadro: mapa[v.id] } : v));
 }
 
+/** v1.261.0 — os candidatos ligados a cada vaga que já foi ao RH. Falha não derruba a lista. */
+async function comCandidatos(vagas: VagaDTO[]): Promise<VagaDTO[]> {
+  const noRh = vagas.filter((v) => v.rhChegouEm && (v.status === 'APROVADA' || v.status === 'CONCLUIDA'));
+  if (noRh.length === 0) return vagas;
+  const mapa = await candidatosDasVagas(noRh.map((v) => v.id)).catch(() => null);
+  if (!mapa) return vagas;
+  return vagas.map((v) => (mapa[v.id] ? { ...v, candidatos: mapa[v.id] } : v));
+}
+
 /** Uma vaga, se estiver no alcance do usuário. Excluída some também por URL. */
 export async function getVaga(user: SessionUser, id: string): Promise<VagaDTO | null> {
   const v = await prisma.vagaSolicitacao.findFirst({ where: { id, excluidaEm: null, ...unitScopeWhere(user, 'unitId') }, include: INCLUIR });
-  return v ? (await comQuadro([paraDTO(v)]))[0] : null;
+  return v ? (await comCandidatos(await comQuadro([paraDTO(v)])))[0] : null;
 }
 
 export async function carregarVaga(id: string) {

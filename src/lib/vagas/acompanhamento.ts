@@ -324,6 +324,9 @@ export function caminhoDaVaga(v: VagaDTO): { passos: PassoDoCaminho[]; notas: st
 
 /** O que cada evento significa e o que vem depois — a frase do histórico detalhado. */
 export const EXPLICACAO_DO_EVENTO: Record<string, string> = {
+  CANDIDATO_LIGADO: 'O SGO viu este candidato no RH e o ligou a esta vaga (o que o RH informou, ou mesma unidade e cargo).',
+  CANDIDATO_SAIU: 'O candidato saiu do processo no RH. Ele fica no histórico e o lugar volta a ficar livre.',
+  CANDIDATO_VAGA: 'A ligação do candidato com a vaga foi escolhida à mão na ficha dele.',
   CRIADA: 'A solicitação foi enviada ao supervisor, que tem 1 dia útil para aprovar ou devolver.',
   REENVIADA: 'O gerente corrigiu o que o supervisor pediu e reenviou. O prazo de 1 dia útil recomeça.',
   APROVADA: 'O supervisor aprovou. O SGO envia a vaga ao RH sozinho.',

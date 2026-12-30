@@ -96,4 +96,8 @@ export interface VagaDTO {
   cancelamentoPedidoMotivo?: string | null;
   /** A vaga diante do quadro da unidade, calculada na leitura. Ausente = não foi possível ler ou a regra não se aplica. */
   quadro?: SituacaoNoQuadro | null;
+  /** v1.261.0 — os candidatos do RH ligados a esta vaga (do banco; a rotina atualiza a cada 10 min). */
+  candidatos?: CandidatoDaVagaDTO[];
 }
+
+export interface CandidatoDaVagaDTO { candidatoId: string; unitId: string; nome: string; cargo: string; fase: string | null; origem: string; etapa: string | null; jaColaborador: boolean; faseEm: string }
