@@ -24,7 +24,7 @@ import { formatBRL } from '@/lib/utils';
 // dashboard). Sem o alias, o mesmo nome ficaria em dois papeis no mesmo escopo.
 import { Group as ListGroup } from '@/components/ui/ds/group';
 import { ResumoDoMesDeOleo } from './resumo-do-mes';
-import type { ColetaDoMes } from '@/lib/oil/relatorio';
+import type { ColetaDoMes, PeriodoDoRelatorio } from '@/lib/oil/relatorio';
 
 interface Unit { id: string; name: string }
 interface Supplier { id: string; name: string }
@@ -55,9 +55,9 @@ const JANELAS = [
   { value: '0', label: 'Todo o histórico' },
 ];
 
-export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, dias, units, suppliers, dashboard, rows, abas = {}, subtitulo, mes, meses, coletasDoMes, abrirNoMes = false }: {
+export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, dias, units, suppliers, dashboard, rows, abas = {}, subtitulo, periodo, hoje, meses, coletasDoMes, abrirNoMes = false }: {
   /** Mês do Resumo (URL `?mes=`), as opções do seletor e as coletas dele. */
-  mes: string; meses: { value: string; label: string }[]; coletasDoMes: ColetaDoMes[];
+  periodo: PeriodoDoRelatorio; hoje: string; meses: { value: string; label: string }[]; coletasDoMes: ColetaDoMes[];
   /** A URL pediu um mês: a tela abre no Resumo do mês. */
   abrirNoMes?: boolean;
   /** Subtítulo do cabeçalho do kit (vem da página de servidor). */
@@ -87,7 +87,7 @@ export function OilClient({ canLaunch, isAdmin, canEditDate = false, meuNome, di
         tabs={tabs.filter((t) => t.show && podeAba(abas, t.key)).map((t) => ({ label: t.label, active: tab === t.key, testId: `aba-${t.key}`, onClick: () => setTab(t.key as typeof tab) }))}
       />
       {tab === 'lancar' && canLaunch && <Launch units={units} suppliers={suppliers} meuNome={meuNome} />}
-      {tab === 'painel' && <ResumoDoMesDeOleo mes={mes} meses={meses} coletas={coletasDoMes} tendencia={dashboard.monthly} dias={dias} />}
+      {tab === 'painel' && <ResumoDoMesDeOleo periodo={periodo} hoje={hoje} meses={meses} coletas={coletasDoMes} tendencia={dashboard.monthly} dias={dias} />}
       {tab === 'historico' && <History rows={rows} dias={dias} isAdmin={isAdmin} canEditDate={canEditDate} />}
     </div>
   );

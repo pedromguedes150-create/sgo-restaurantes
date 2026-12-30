@@ -1272,6 +1272,7 @@ export const GUIDE: GuideSection[] = [
           'FILTROS do histórico: período (30/90 dias, 6 meses, 1 ano ou todo o histórico), unidade e responsável pelo lançamento. Nada é apagado — coleta antiga continua lá, basta ampliar o período.',
           'Coleta lançada ANTES desta regra aparece como "Sem foto" e o cartão de conferência explica o motivo. Não foi erro nem some do histórico; só não dá para conferir o que nunca foi anexado.',
           'RESUMO DO MÊS (v1.259.0): a aba que era "Dashboard". Escolha o MÊS e veja tudo o que foi lançado nele — quantas coletas, litros, valor total e valor médio por litro —, por unidade, por coletora e por forma de recebimento, e a lista de cada coleta com o total no rodapé. Dá para filtrar por unidade e por coletora.',
+          'PERÍODO ESCOLHIDO (v1.260.0): ao lado do Mês há os campos DE e ATÉ. Mude qualquer um e a tela passa a mostrar aquele intervalo (ex.: de 15/10 até hoje), com os totais e o PDF do período. Para voltar ao mês fechado, escolha um mês na lista.',
           '"Baixar PDF do mês" gera o relatório para mandar a quem faz a coleta: resumo, litros e valor por unidade e todas as coletas do mês, com os mesmos filtros da tela. Embaixo, os últimos 6 meses — tocar numa coluna abre aquele mês.',
         ],
       },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { coletoresDoMes, filtrarColetas, intervaloDoMes, lerMes, mesPorExtenso, mesesParaEscolher, nomeDoPdfDoMes, resumoDoMes, type ColetaDoMes } from '@/lib/oil/relatorio';
+import { lerPeriodo, nomeDoPdfDoPeriodo, queryDoPeriodo, rotuloDoPeriodo, coletoresDoMes, filtrarColetas, intervaloDoMes, lerMes, mesPorExtenso, mesesParaEscolher, nomeDoPdfDoMes, resumoDoMes, type ColetaDoMes } from '@/lib/oil/relatorio';
 import { gerarPdfDoMesDeOleo, precoPorLitro, reaisPdf } from '@/lib/oil/relatorio-pdf';
 
 /**
@@ -51,6 +51,53 @@ describe('coleta de óleo — o mês', () => {
     expect(ms[0]).toEqual({ value: '2026-02', label: 'Fevereiro/2026' });
     expect(ms[2].value).toBe('2025-12');
     expect(mesPorExtenso('2026-03')).toBe('Março/2026');
+  });
+});
+
+describe('coleta de óleo — período escolhido (v1.260.0)', () => {
+  const hoje = '2026-12-29';
+
+  it('"de" e "até" na URL ligam o intervalo; sem eles vale o mês', () => {
+    expect(lerPeriodo({ de: '2026-10-15', ate: '2026-12-29' }, hoje)).toEqual({ de: '2026-10-15', ate: '2026-12-29', mes: null });
+    expect(lerPeriodo({ mes: '2026-10' }, hoje)).toEqual({ de: '2026-10-01', ate: '2026-10-31', mes: '2026-10' });
+    expect(lerPeriodo({}, hoje).mes).toBe('2026-12');
+  });
+
+  it('o intervalo vence o mês quando os dois vêm', () => {
+    expect(lerPeriodo({ mes: '2026-11', de: '2026-10-15', ate: '2026-11-10' }, hoje).mes).toBeNull();
+  });
+
+  it('sem "até", ou com "até" antes do início, vai até hoje', () => {
+    expect(lerPeriodo({ de: '2026-10-15' }, hoje).ate).toBe(hoje);
+    expect(lerPeriodo({ de: '2026-10-15', ate: '2026-10-01' }, hoje).ate).toBe(hoje);
+  });
+
+  it('data inválida, inexistente ou início no futuro caem no mês', () => {
+    expect(lerPeriodo({ de: '15/10/2026' }, hoje).mes).toBe('2026-12');
+    expect(lerPeriodo({ de: '2026-02-30' }, hoje).mes).toBe('2026-12');
+    expect(lerPeriodo({ de: '2027-01-05' }, hoje).mes).toBe('2026-12');
+  });
+
+  it('rótulo, URL e nome do arquivo acompanham o período', () => {
+    const p = lerPeriodo({ de: '2026-10-15', ate: '2026-12-29' }, hoje);
+    expect(rotuloDoPeriodo(p)).toBe('15/10/2026 a 29/12/2026');
+    expect(queryDoPeriodo(p)).toEqual({ de: '2026-10-15', ate: '2026-12-29' });
+    expect(nomeDoPdfDoPeriodo(p)).toBe('Coleta_de_Oleo_2026-10-15_a_2026-12-29.pdf');
+    const m = lerPeriodo({ mes: '2026-10' }, hoje);
+    expect(rotuloDoPeriodo(m)).toBe('Outubro/2026');
+    expect(queryDoPeriodo(m)).toEqual({ mes: '2026-10' });
+    expect(nomeDoPdfDoPeriodo(m)).toBe('Coleta_de_Oleo_10_2026.pdf');
+  });
+
+  it('o PDF do intervalo fala em período, não em mês', () => {
+    const p = lerPeriodo({ de: '2026-10-15', ate: '2026-12-29' }, hoje);
+    const xs = [coleta({ date: '2026-10-20' }), coleta({ date: '2026-12-05' })];
+    const { text } = textoDoPdf(gerarPdfDoMesDeOleo({ periodo: p, resumo: resumoDoMes(xs) }));
+    expect(text).toContain('Período: 15/10/2026 a 29/12/2026');
+    expect(text).toContain('Coletas do período');
+    expect(text).toContain('TOTAL DO PERÍODO');
+    expect(text).toContain('20/10/2026');
+    expect(text).not.toContain('Relatório do mês');
   });
 });
 
@@ -162,7 +209,7 @@ describe('coleta de óleo — PDF do mês', () => {
     const rota = readFileSync('src/app/api/oil/relatorio/route.ts', 'utf8');
     expect(rota).toContain('guardaDaRota(user.role, req)');
     expect(readFileSync('src/lib/permissions/guarda-rota-api.ts', 'utf8')).toContain("'/api/oil/relatorio': { modulo: 'OIL', exigir: 'ver' }");
-    expect(rota).toContain('getColetasDoMes(user, ym)');
+    expect(rota).toContain('getColetasDoPeriodo(user, periodo.de, periodo.ate)');
     expect(rota).toContain('filtrarColetas(doMes, { unitId, coletor })');
     const tela = readFileSync('src/components/oil/resumo-do-mes.tsx', 'utf8');
     expect(tela).toContain('data-testid="pdf-do-mes"');
