@@ -9,6 +9,9 @@ A versão em uso aparece no rodapé do menu e na tela de login.
 
 ---
 
+## v1.260.1 — 2026-12-30
+- **Coleta de Óleo — PDF sem a coluna "Recebimento".** O relatório que vai para a coletora não mostra mais a forma de recebimento (PIX, dinheiro, crédito). A tela continua mostrando.
+
 ## v1.260.0 — 2026-12-30
 - **Coleta de Óleo — período escolhido.** O Resumo ganhou os campos **De** e **Até** ao lado do mês: dá para tirar a relação de qualquer intervalo (por exemplo, de 15/10 até hoje), e não só de um mês fechado. Tela, totais e PDF acompanham; o botão vira "Baixar PDF do período".
 

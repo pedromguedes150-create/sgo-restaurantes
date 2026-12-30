@@ -195,7 +195,10 @@ describe('coleta de óleo — PDF do mês', () => {
     const { text, paginas } = textoDoPdf(gerarPdfDoMesDeOleo({ ym: '2026-12', resumo: r }));
     expect(paginas.length).toBeGreaterThan(2);
     expect(text.split('\n').filter((l) => /^\d{2}\/12\/2026$/.test(l))).toHaveLength(120);
-    paginas.slice(1, -1).forEach((p) => expect(p).toContain('Recebimento'));
+    paginas.slice(1, -1).forEach((p) => expect(p).toContain('R$ por litro'));
+    /* v1.260.1 — o PDF não leva a forma de recebimento. */
+    expect(text).not.toContain('Recebimento');
+    expect(text).not.toContain('PIX');
     expect(paginas[paginas.length - 1]).toContain('120 coleta(s)');
     expect(text).toContain(`Página ${paginas.length} de ${paginas.length}`);
   });
