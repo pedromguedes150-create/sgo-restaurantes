@@ -183,17 +183,18 @@ export function gerarPdfDoMesDeOleo({ ym, periodo, resumo, coletor, unidade, ger
   /* Com o relatório já recortado por coletora, a coluna dela só repetiria o mesmo nome. */
   const comColetora = !coletor;
   const cols: Coluna[] = comColetora
-    ? [{ titulo: 'Data', w: 54 }, { titulo: 'Unidade', w: 118.28 }, { titulo: 'Coletora', w: 90 }, { titulo: 'Recebimento', w: 77 }, { titulo: 'Litros', w: 50, dir: true }, { titulo: 'R$/L', w: 54, dir: true }, { titulo: 'Valor', w: 72, dir: true }]
-    : [{ titulo: 'Data', w: 60 }, { titulo: 'Unidade', w: 165.28 }, { titulo: 'Recebimento', w: 90 }, { titulo: 'Litros', w: 60, dir: true }, { titulo: 'R$ por litro', w: 60, dir: true }, { titulo: 'Valor', w: 80, dir: true }];
+    ? [{ titulo: 'Data', w: 60 }, { titulo: 'Unidade', w: 145.28 }, { titulo: 'Coletora', w: 120 }, { titulo: 'Litros', w: 55, dir: true }, { titulo: 'R$ por litro', w: 60, dir: true }, { titulo: 'Valor', w: 75, dir: true }]
+    : [{ titulo: 'Data', w: 65 }, { titulo: 'Unidade', w: 230.28 }, { titulo: 'Litros', w: 65, dir: true }, { titulo: 'R$ por litro', w: 70, dir: true }, { titulo: 'Valor', w: 85, dir: true }];
   const linha = (c: ResumoDoMes['linhas'][number]) => {
     const base = [dataBR(c.date), shortUnitName(c.unit)];
-    const fim = [c.method || '-', `${litrosBR(c.liters)} L`, precoPorLitro(c.price), c.total > 0 ? reaisPdf(c.total) : '-'];
+    /* v1.260.1 — sem a coluna "Recebimento": a forma de receber é assunto interno, não da coletora. */
+    const fim = [`${litrosBR(c.liters)} L`, precoPorLitro(c.price), c.total > 0 ? reaisPdf(c.total) : '-'];
     return comColetora ? [...base, c.collector || '-', ...fim] : [...base, ...fim];
   };
   const totalDasColetas = comColetora
-    ? ['TOTAL', `${resumo.coletas} coleta(s)`, '', '', `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)]
-    : ['TOTAL', `${resumo.coletas} coleta(s)`, '', `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)];
-  tabela(`Coletas ${doQue}`, cols, resumo.linhas.map(linha), totalDasColetas, comColetora ? 8 : 8.5);
+    ? ['TOTAL', `${resumo.coletas} coleta(s)`, '', `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)]
+    : ['TOTAL', `${resumo.coletas} coleta(s)`, `${litrosBR(resumo.litros)} L`, '', reaisPdf(resumo.valor)];
+  tabela(`Coletas ${doQue}`, cols, resumo.linhas.map(linha), totalDasColetas);
 
   if (resumo.semValor > 0) {
     if (y + 14 > LIMITE) novaPagina();
